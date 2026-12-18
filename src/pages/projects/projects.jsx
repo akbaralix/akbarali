@@ -108,7 +108,6 @@ function Projects() {
 
       {/* 🚀 Header Sektor */}
       <header className="page-header">
-        <span className="page-eyebrow">Portfolio</span>
         <h1 className="page-title">
           Mening <span className="accent">Loyihalarim</span>
         </h1>

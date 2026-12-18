@@ -41,7 +41,6 @@ function About() {
       />
       <div className="about-hero">
         <header className="page-header">
-          <span className="page-eyebrow">Tanishuv</span>
           <h1 className="page-title">
             Men <span className="accent">Haqimda</span>
           </h1>
@@ -188,7 +187,6 @@ function About() {
 
       <div className="about-timeline-section">
         <header className="page-header">
-          <span className="page-eyebrow">Yo'l xaritasi</span>
           <h2 className="page-title">
             Mening <span className="accent">Rivojlanish</span> Yo'lim
           </h2>

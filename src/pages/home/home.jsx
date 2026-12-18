@@ -86,10 +86,6 @@ function Home() {
 
       <section className="hero">
         <div className="hero-text">
-          <span className="page-eyebrow">
-            <span className="status-dot" aria-hidden="true" />
-            Yangi loyihalar uchun ochiqman
-          </span>
           <h1 className="hero-title">
             Salom, men <span className="accent">Akbarali</span>
           </h1>
@@ -119,7 +115,6 @@ function Home() {
 
       <section className="skills-section" aria-labelledby="skills-title">
         <header className="page-header">
-          <span className="page-eyebrow">Ko'nikmalar</span>
           <h2 id="skills-title" className="page-title">
             Texnologik <span className="accent">Arsenal</span>
           </h2>

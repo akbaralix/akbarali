@@ -98,7 +98,6 @@ function Contact() {
       {status === "success" && <SuccessModal onClose={() => setStatus("idle")} />}
 
       <header className="page-header">
-        <span className="page-eyebrow">Aloqa</span>
         <h1 className="page-title contact-main-title">
           Men bilan <span className="accent">bog'laning</span>
           <AnimatedEmoji code="1f4a1" className="contact-tg-emoji" size="45" />

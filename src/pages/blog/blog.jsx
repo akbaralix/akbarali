@@ -50,7 +50,6 @@ function Blog() {
         keywords="Tursunboyev Akbarali blogi, dasturlash maqolalari, python maqola, javascript uzbek, IT blog uzbek"
       />
       <header className="page-header">
-        <span className="page-eyebrow">Blog</span>
         <h1 className="page-title">
           Fikrlar va <span className="accent">maqolalar</span>
         </h1>
