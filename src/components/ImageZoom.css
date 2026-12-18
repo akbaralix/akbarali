@@ -1,0 +1,58 @@
+.image-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  touch-action: none;
+  animation: fadeIn 0.25s ease;
+}
+
+.zoom-image-wrapper {
+  max-width: 90%;
+  max-height: 85vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+
+.zoom-image-wrapper:active {
+  cursor: grabbing;
+}
+
+.zoom-image-wrapper img {
+  max-width: 100%;
+  max-height: 85vh;
+  object-fit: contain;
+  border-radius: 16px;
+  pointer-events: none;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.zoom-close-btn {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  z-index: 1;
+}
+
+.zoom-close-btn:hover {
+  background: #fff;
+  color: #000;
+}
+
+@media (max-width: 768px) {
+  .zoom-image-wrapper {
+    max-width: 100%;
+  }
+  .zoom-image-wrapper img {
+    border-radius: 0;
+  }
+  .zoom-close-btn {
+    top: 16px;
+    right: 16px;
+  }
+}

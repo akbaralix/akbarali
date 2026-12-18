@@ -1,61 +1,64 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { CloseButton } from "./Button";
+import { useModal } from "../hooks/useModal";
+import "./ImageZoom.css";
 
 const ImageZoom = ({ src, alt, isOpen, onClose }) => {
   const [translateY, setTranslateY] = useState(0);
-  const [opacity, setOpacity] = useState(1);
-  const isDragging = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
   const startY = useRef(0);
-
-  const handleTouchStart = (e) => {
-    isDragging.current = true;
-    startY.current = e.touches ? e.touches[0].clientY : e.clientY;
-  };
-
-  const handleTouchMove = (e) => {
-    if (!isDragging.current) return;
-
-    const currentY = e.touches ? e.touches[0].clientY : e.clientY;
-    const diffY = currentY - startY.current;
-
-    setTranslateY(diffY);
-
-    const newOpacity = Math.max(0.3, 1 - Math.abs(diffY) / 400);
-    setOpacity(newOpacity);
-  };
-
-  const handleTouchEnd = () => {
-    isDragging.current = false;
-
-    if (Math.abs(translateY) > 120) {
-      handleClose();
-    } else {
-      setTranslateY(0);
-      setOpacity(1);
-    }
-  };
 
   const handleClose = () => {
     setTranslateY(0);
-    setOpacity(1);
+    setIsDragging(false);
     onClose();
   };
 
+  useModal(isOpen, handleClose);
+
   if (!isOpen) return null;
 
-  return (
+  const getY = (e) => (e.touches ? e.touches[0].clientY : e.clientY);
+
+  const handleStart = (e) => {
+    setIsDragging(true);
+    startY.current = getY(e);
+  };
+
+  const handleMove = (e) => {
+    if (!isDragging) return;
+    setTranslateY(getY(e) - startY.current);
+  };
+
+  const handleEnd = () => {
+    if (!isDragging) return;
+    setIsDragging(false);
+    if (Math.abs(translateY) > 120) handleClose();
+    else setTranslateY(0);
+  };
+
+  const opacity = Math.max(0.3, 1 - Math.abs(translateY) / 400);
+
+  return createPortal(
     <div
       className="image-zoom-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt || "Rasm"}
       style={{
         backgroundColor: `rgba(0, 0, 0, ${opacity * 0.85})`,
         backdropFilter: `blur(${opacity * 20}px)`,
         WebkitBackdropFilter: `blur(${opacity * 20}px)`,
       }}
-      onMouseMove={handleTouchMove}
-      onMouseUp={handleTouchEnd}
-      onMouseLeave={handleTouchEnd}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && translateY === 0) handleClose();
+      }}
+      onMouseMove={handleMove}
+      onMouseUp={handleEnd}
+      onMouseLeave={handleEnd}
+      onTouchMove={handleMove}
+      onTouchEnd={handleEnd}
     >
       <CloseButton className="zoom-close-btn" onClick={handleClose} />
 
@@ -63,20 +66,15 @@ const ImageZoom = ({ src, alt, isOpen, onClose }) => {
         className="zoom-image-wrapper"
         style={{
           transform: `translateY(${translateY}px)`,
-          transition: isDragging.current
-            ? "none"
-            : "transform 0.3s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.3s ease",
+          transition: isDragging ? "none" : "transform 0.3s var(--ease-out)",
         }}
-        onMouseDown={handleTouchStart}
-        onTouchStart={handleTouchStart}
+        onMouseDown={handleStart}
+        onTouchStart={handleStart}
       >
-        <img
-          src={src}
-          alt={alt || "Zoomed Content"}
-          draggable="false"
-        />
+        <img src={src} alt={alt || "Kattalashtirilgan rasm"} draggable="false" />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

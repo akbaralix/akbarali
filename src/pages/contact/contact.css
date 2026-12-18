@@ -1,27 +1,15 @@
-.contact-container {
-  color: #ffffff;
-}
-
-.contact-header {
-  text-align: center;
-  margin-bottom: 60px;
-}
-
 .contact-main-title {
-  font-size: 2.8rem;
-  font-weight: 700;
-  color: var(--primary-color);
-  margin-bottom: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 15px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
 }
 
 .contact-tg-emoji {
+  display: flex;
   width: 45px;
   height: 45px;
-  display: flex;
 }
 
 .contact-tg-emoji img {
@@ -29,46 +17,41 @@
   height: auto;
 }
 
-.contact-subtitle {
-  font-size: 1.1rem;
-  color: #888888;
-  max-width: 600px;
-  margin: 0 auto;
-  line-height: 1.6;
-}
-
 .contact-grid {
   display: grid;
   grid-template-columns: 1fr 1.2fr;
-  gap: 40px;
+  gap: 32px;
   align-items: start;
 }
 
 .contact-info {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
 }
 
 .contact-card {
-  background: rgba(255, 255, 255, 0.01);
-  box-shadow: var(--glass-shadow);
-  border-radius: 20px;
-  padding: 15px;
   display: flex;
   align-items: center;
-  gap: 20px;
-  text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 18px;
+  padding: 18px 20px;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  box-shadow: var(--glass-shadow);
+  transition:
+    transform 0.35s var(--ease-out),
+    background 0.3s ease;
 }
 
 a.contact-card:hover {
-  transform: translateX(8px);
+  transform: translateX(6px);
+  background: var(--surface-2);
 }
 
 .card-emoji {
-  width: 45px;
-  height: 45px;
+  display: flex;
+  width: 46px;
+  height: 46px;
   flex-shrink: 0;
 }
 
@@ -78,35 +61,34 @@ a.contact-card:hover {
 }
 
 .card-text h4 {
-  font-size: 1.2rem;
-  color: #ffffff;
-  margin: 0 0 4px 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-bottom: 2px;
 }
 
 .card-text p {
   font-size: 1rem;
-  color: var(--primary-color);
   font-weight: 600;
-  margin: 0 0 4px 0;
+  color: var(--primary-light);
+  margin-bottom: 2px;
 }
 
 .card-text span {
-  font-size: 0.82rem;
-  color: #777777;
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }
 
 .contact-form-wrapper {
-  background: rgba(255, 255, 255, 0.01);
+  padding: 32px;
+  border-radius: 28px;
+  background: var(--surface-1);
   box-shadow: var(--glass-shadow);
-  border-radius: 24px;
-  padding: 35px;
-  backdrop-filter: blur(10px);
 }
 
 .contact-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
 .form-group {
@@ -118,101 +100,104 @@ a.contact-card:hover {
 .form-group label {
   font-size: 0.88rem;
   font-weight: 500;
-  color: #aaaaaa;
+  color: var(--text-muted);
 }
 
-.form-group input,
-.form-group textarea {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
+.contact-form input,
+.contact-form textarea {
   padding: 14px 18px;
-  color: #ffffff;
-  font-family: inherit;
-  resize: none;
-  font-size: 0.95rem;
-  transition: 0.2s;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: #fff;
+  font-size: 0.97rem;
+  resize: vertical;
+  min-height: 48px;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.form-group input:focus,
-.form-group textarea:focus {
+.contact-form input::placeholder,
+.contact-form textarea::placeholder {
+  color: var(--text-dim);
+}
+
+.contact-form input:focus,
+.contact-form textarea:focus {
   outline: none;
   border-color: var(--primary-color);
-  background: rgba(142, 88, 223, 0.02);
-  box-shadow: 0 0 15px rgba(142, 88, 223, 0.15);
+  background: rgba(75, 32, 250, 0.04);
+  box-shadow: 0 0 0 4px rgba(75, 32, 250, 0.15);
+}
+
+.form-error {
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(255, 74, 74, 0.08);
+  border: 1px solid rgba(255, 74, 74, 0.25);
+  color: #ff8080;
+  font-size: 0.9rem;
 }
 
 .contact-submit-btn {
-  background: var(--primary-color);
-  color: #ffffff;
-  border: none;
-  border-radius: 30px;
+  width: 100%;
+  margin-top: 6px;
   padding: 15px;
-  font-size: 1.1rem;
-  font-family: inherit;
-  box-shadow: var(--glass-shadow);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  transition:
-    background 0.2s,
-    transform 0.2s;
-  margin-top: 10px;
-}
-
-.contact-submit-btn:hover {
-  background: var(--primary-color);
-  opacity: 0.9;
-  transform: translateY(-2px);
-}
-
-.contact-submit-btn:active {
-  transform: translateY(0);
+  font-size: 1.05rem;
 }
 
 .btn-emoji {
   display: flex;
-  align-items: center;
 }
 
+.btn-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: spin 0.8s linear infinite;
+}
+
+/* ── Muvaffaqiyat modali ───────────────────────────────── */
 .contact-message-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
+  inset: 0;
+  z-index: 9999;
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 9999;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: fadeIn 0.3s ease;
 }
 
 .contact-message {
-  background: #0d0d0e;
-  padding: 40px 30px;
-  border-radius: 50px;
+  position: relative;
   max-width: 450px;
+  padding: 44px 30px 36px;
   text-align: center;
-  box-shadow: var(--glass-shadow);
-  animation: scaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border-radius: 32px;
+  background: #0d0d0e;
+  box-shadow: var(--glass-shadow), 0 30px 80px rgba(0, 0, 0, 0.6);
+  animation: scaleUp 0.4s var(--ease-spring);
 }
 
 .contact-message-close-btn {
   position: absolute;
-  top: 20px;
-  right: 20px;
+  top: 14px;
+  right: 14px;
 }
 
 .success-tg-emoji {
+  display: block;
   width: 70px;
   height: 70px;
-  margin: 0 auto 20px auto;
-  display: block;
+  margin: 0 auto 20px;
 }
 
 .success-tg-emoji img {
@@ -221,29 +206,24 @@ a.contact-card:hover {
 }
 
 .contact-message h2 {
-  color: #ffffff;
   font-size: 1.6rem;
   margin-bottom: 12px;
 }
 
 .contact-message p {
-  color: #aaaaaa;
+  color: var(--text-muted);
   font-size: 0.95rem;
   line-height: 1.6;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.contact-message a {
+  color: var(--primary-light);
+  text-decoration: underline;
 }
 
 @keyframes scaleUp {
   from {
-    transform: scale(0.8);
+    transform: scale(0.85);
     opacity: 0;
   }
   to {
@@ -253,20 +233,11 @@ a.contact-card:hover {
 }
 
 @media (max-width: 900px) {
-  .contact-main-title {
-    font-size: 2.2rem;
-    font-weight: 500;
-    line-height: 35px;
-  }
   .contact-grid {
     grid-template-columns: 1fr;
-    gap: 30px;
+    gap: 24px;
   }
   .contact-form-wrapper {
-    padding: 25px;
-  }
-
-  .card-text h4 {
-    font-weight: 400;
+    padding: 22px;
   }
 }

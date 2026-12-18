@@ -3,8 +3,10 @@ import dotenv from "dotenv";
 import connectDB from "./DB/db.js";
 import Post from "./Post.js";
 import Visitor from "./Visitor.js";
+import { parseUserAgent } from "./device.js";
 import cors from "cors";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
 import jwt from "jsonwebtoken";
 import rateLimit from "express-rate-limit";
@@ -17,143 +19,133 @@ const __dirname = path.dirname(__filename);
 
 dotenv.config({ path: path.resolve(__dirname, ".env") });
 
+// ─── Majburiy muhit o'zgaruvchilari ────────────────────────────────────────
+// Ilgari parol va JWT kalit uchun kodda "fallback" qiymatlar bor edi — bu
+// .env yo'qolsa saytni ochiq qoldirardi. Endi ular bo'lmasa server ishlamaydi.
+const REQUIRED_ENV = ["MONGO_URI", "ADMIN_PASSWORD", "JWT_SECRET"];
+const missingEnv = REQUIRED_ENV.filter((key) => !process.env[key]);
+if (missingEnv.length) {
+  console.error(
+    `❌ Quyidagi muhit o'zgaruvchilari topilmadi: ${missingEnv.join(", ")}`,
+  );
+  process.exit(1);
+}
+
+const JWT_SECRET = process.env.JWT_SECRET;
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || "";
+
 const app = express();
 app.set("trust proxy", 1);
+app.disable("x-powered-by");
 
-// 1. HTTP Xavfsizlik sarlavhalari (Helmet)
 app.use(helmet());
 
-// 2. CORS sozlamalari
-// 2. CORS sozlamalari
-const allowedOrigins = [
-  "https://akbaralix.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:3000",
-];
+// ─── CORS ──────────────────────────────────────────────────────────────────
+const allowedOrigins = new Set(
+  [
+    "https://akbaralix.vercel.app",
+    "http://localhost:5173",
+    "http://localhost:4173",
+    "http://localhost:3000",
+    ...(process.env.ALLOWED_ORIGINS || "").split(","),
+  ]
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean),
+);
 
+// Bitta cors() konfiguratsiyasi preflight (OPTIONS) so'rovlarini ham
+// qamrab oladi. Avvalgi `app.options(/(.*)/, cors())` barcha domenlarga
+// ruxsat berib qo'yardi.
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Postman/Server so'rovi (!origin) yoki ruxsat etilgan domenlar
-      if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ""))) {
-        callback(null, true);
-      } else {
-        callback(null, false); // Error otmasdan, shunchaki taqiqlaymiz
-      }
+      callback(null, !origin || allowedOrigins.has(origin.replace(/\/$/, "")));
     },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    methods: ["GET", "POST", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
 
-// Preflight (OPTIONS) so'rovlariga javob berish
-app.options(/(.*)/, cors()); // ✅// 3. JSON body parser
-app.use(express.json({ limit: "10mb" }));
+app.use(express.json({ limit: "2mb" }));
+// navigator.sendBeacon() cross-origin so'rovlarda faqat "text/plain" bilan
+// ishonchli ishlaydi, shuning uchun visitor endpointlari uni ham qabul qiladi.
+app.use("/api/visitor", express.text({ type: "text/plain", limit: "16kb" }));
 
-// MongoDB ga ulanish
 connectDB();
 
-const getClientIp = (req) => {
-  const forwardedFor = req.headers["x-forwarded-for"];
-  if (typeof forwardedFor === "string" && forwardedFor.trim()) {
-    return forwardedFor.split(",")[0].trim();
-  }
+// ─── Yordamchi funksiyalar ─────────────────────────────────────────────────
+const str = (value, max = 300) =>
+  typeof value === "string" ? value.slice(0, max) : "";
 
-  const realIp = req.headers["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim();
+const parseBody = (req) => {
+  if (typeof req.body === "string") {
+    try {
+      return JSON.parse(req.body);
+    } catch {
+      return {};
+    }
   }
-
-  const cfIp = req.headers["cf-connecting-ip"];
-  if (typeof cfIp === "string" && cfIp.trim()) {
-    return cfIp.trim();
-  }
-
-  return req.ip || req.socket?.remoteAddress || "unknown";
+  return req.body || {};
 };
+
+const safeEqual = (a, b) => {
+  const ha = crypto.createHash("sha256").update(String(a)).digest();
+  const hb = crypto.createHash("sha256").update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+};
+
+const header = (req, name) =>
+  typeof req.headers[name] === "string" ? req.headers[name] : "";
 
 const getLocationFromHeaders = (req) => ({
-  country:
-    (typeof req.headers["x-vercel-ip-country"] === "string" &&
-      req.headers["x-vercel-ip-country"]) ||
-    (typeof req.headers["cf-ipcountry"] === "string" &&
-      req.headers["cf-ipcountry"]) ||
-    "",
-  region:
-    (typeof req.headers["x-vercel-ip-country-region"] === "string" &&
-      req.headers["x-vercel-ip-country-region"]) ||
-    "",
-  city:
-    (typeof req.headers["x-vercel-ip-city"] === "string" &&
-      req.headers["x-vercel-ip-city"]) ||
-    "",
+  country: header(req, "x-vercel-ip-country") || header(req, "cf-ipcountry"),
+  region: header(req, "x-vercel-ip-country-region"),
+  city: decodeURIComponentSafe(header(req, "x-vercel-ip-city")),
 });
 
-const parseUserAgent = (userAgent = "") => {
-  const normalized = userAgent.toLowerCase();
-
-  let browser = "Unknown";
-  if (normalized.includes("edg/")) browser = "Edge";
-  else if (normalized.includes("chrome/")) browser = "Chrome";
-  else if (normalized.includes("firefox/")) browser = "Firefox";
-  else if (normalized.includes("safari/")) browser = "Safari";
-  else if (normalized.includes("opr/") || normalized.includes("opera"))
-    browser = "Opera";
-
-  let os = "Unknown";
-  if (normalized.includes("windows nt")) os = "Windows";
-  else if (normalized.includes("android")) os = "Android";
-  else if (normalized.includes("iphone") || normalized.includes("ipad"))
-    os = "iOS";
-  else if (normalized.includes("mac os x")) os = "macOS";
-  else if (normalized.includes("linux")) os = "Linux";
-
-  let deviceType = "Desktop";
-  if (normalized.includes("tablet") || normalized.includes("ipad")) {
-    deviceType = "Tablet";
-  } else if (
-    normalized.includes("mobi") ||
-    normalized.includes("iphone") ||
-    normalized.includes("android")
-  ) {
-    deviceType = "Mobile";
+function decodeURIComponentSafe(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
   }
+}
 
-  return { browser, os, deviceType };
+const serverError = (res, label, error) => {
+  console.error(`${label}:`, error);
+  res.status(500).json({ success: false, message: "Serverda xatolik yuz berdi! ❌" });
 };
 
-// 4. Rate Limiter (Hujumlardan himoya)
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 daqiqa
-  max: 5, // 15 daqiqada maksimal 5 marta kirishga urinish
-  message: {
-    success: false,
-    message:
-      "Juda ko'p xato urinishlar! Iltimos, 15 daqiqadan so'ng qayta urinib ko'ring. ❌",
-  },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
+// ─── Rate limiterlar ───────────────────────────────────────────────────────
+const limiter = (max, message, windowMs = 15 * 60 * 1000) =>
+  rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message },
+  });
 
-const writeLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 30, // 15 daqiqada maksimal 30 ta post yaratish/o'chirish
-  message: {
-    success: false,
-    message:
-      "Juda ko me'yordan ortiq so'rov yuborildi. Iltimos bir oz kuting. ❌",
-  },
-});
+const loginLimiter = limiter(
+  5,
+  "Juda ko'p xato urinishlar! Iltimos, 15 daqiqadan so'ng qayta urinib ko'ring. ❌",
+);
+const writeLimiter = limiter(
+  30,
+  "Me'yordan ortiq so'rov yuborildi. Iltimos, biroz kuting. ❌",
+);
+const contactLimiter = limiter(
+  5,
+  "Juda ko'p xabar yuborildi. Iltimos, keyinroq urinib ko'ring. ❌",
+  60 * 60 * 1000,
+);
+const visitorLimiter = limiter(120, "Too many requests");
 
-const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 200,
-});
+app.use("/api/", limiter(300, "Juda ko'p so'rov. Biroz kuting."));
 
-app.use("/api/", apiLimiter);
-
-// 5. JWT Authentication Middleware (Backend Avtorizatsiyasini tekshirish)
+// ─── JWT middleware ────────────────────────────────────────────────────────
 const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -163,261 +155,282 @@ const authMiddleware = (req, res, next) => {
     });
   }
 
-  const token = authHeader.split(" ")[1];
   try {
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || "fallback_secret_key_2026_safe",
-    );
-    req.admin = decoded;
+    req.admin = jwt.verify(authHeader.slice(7), JWT_SECRET);
     next();
-  } catch (err) {
+  } catch {
     return res.status(401).json({
       success: false,
-      message:
-        "Yaroqsiz yoki muddati o'tgan token! Qaytadan tizimga kiring. ❌",
+      message: "Yaroqsiz yoki muddati o'tgan token! Qaytadan tizimga kiring. ❌",
     });
   }
 };
 
-// 🔐 6. ADMIN LOGIN ENDPOINT (Xavfsiz Kirish)
-app.post("/api/admin/login", loginLimiter, async (req, res) => {
-  try {
-    const { password } = req.body;
-    const adminPassword = process.env.ADMIN_PASSWORD || "5879";
-
-    if (!password || typeof password !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Parol kiritilishi shart! ❌",
-      });
-    }
-
-    if (password !== adminPassword) {
-      return res.status(401).json({
-        success: false,
-        message: "Xato parol! ❌",
-      });
-    }
-
-    // Parol to'g'ri bo'lsa, JWT token yaratamiz (24 soat amal qiladi)
-    const token = jwt.sign(
-      { role: "admin" },
-      process.env.JWT_SECRET || "fallback_secret_key_2026_safe",
-      { expiresIn: "24h" },
-    );
-
-    res.status(200).json({
-      success: true,
-      message: "Xush kelibsiz! 🔓",
-      token,
-    });
-  } catch (error) {
-    console.error("Login xatoligi:", error);
-    res.status(500).json({
-      success: false,
-      message: "Serverda xatolik yuz berdi! ❌",
-    });
-  }
+// ─── Health ────────────────────────────────────────────────────────────────
+app.get("/api/health", (req, res) => {
+  res.json({ success: true, db: mongoose.connection.readyState === 1 });
 });
 
-// 🔍 7. TOKEN VERIFY ENDPOINT (Token haqiqiyligini tekshirish)
+// ─── Admin ─────────────────────────────────────────────────────────────────
+app.post("/api/admin/login", loginLimiter, (req, res) => {
+  const { password } = req.body || {};
+
+  if (!password || typeof password !== "string") {
+    return res
+      .status(400)
+      .json({ success: false, message: "Parol kiritilishi shart! ❌" });
+  }
+
+  if (!safeEqual(password, ADMIN_PASSWORD)) {
+    return res.status(401).json({ success: false, message: "Xato parol! ❌" });
+  }
+
+  const token = jwt.sign({ role: "admin" }, JWT_SECRET, { expiresIn: "24h" });
+  res.status(200).json({ success: true, message: "Xush kelibsiz! 🔓", token });
+});
+
 app.get("/api/admin/verify", authMiddleware, (req, res) => {
   res.status(200).json({ success: true, valid: true });
 });
 
-app.post("/api/visitor/track", async (req, res) => {
+// ─── Aloqa formasi ─────────────────────────────────────────────────────────
+// Telegram bot tokeni endi faqat serverda saqlanadi. Ilgari u VITE_ o'zgaruvchi
+// orqali frontend bundle ichiga tushib, har kimga ko'rinib turardi.
+app.post("/api/contact", contactLimiter, async (req, res) => {
+  const name = str(req.body?.name, 100).trim();
+  const email = str(req.body?.email, 150).trim();
+  const message = str(req.body?.message, 3000).trim();
+
+  if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({
+      success: false,
+      message: "Iltimos, barcha maydonlarni to'g'ri to'ldiring.",
+    });
+  }
+
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    console.error("TELEGRAM_BOT_TOKEN yoki TELEGRAM_CHAT_ID sozlanmagan");
+    return res
+      .status(503)
+      .json({ success: false, message: "Xabar xizmati vaqtincha ishlamayapti." });
+  }
+
   try {
-    const ip = getClientIp(req);
-    const {
-      sessionId = "",
-      currentPath = "/",
-      userAgent = "",
-      platform = "",
-      language = "",
-      screen = "",
-      timezone = "",
-    } = req.body || {};
-
-    const safeIp = ip === "unknown" ? `unknown-${sessionId || Date.now()}` : ip;
-    const location = getLocationFromHeaders(req);
-    const parsed = parseUserAgent(userAgent);
-    const now = new Date();
-
-    const visitor = await Visitor.findOneAndUpdate(
-      { ip: safeIp },
+    const tgResponse = await fetch(
+      `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
       {
-        $set: {
-          sessionId,
-          lastSeen: now,
-          lastPath: currentPath || "/",
-          userAgent,
-          browser: parsed.browser,
-          os: parsed.os,
-          deviceType: parsed.deviceType,
-          platform,
-          language,
-          screen,
-          timezone,
-          country: location.country,
-          region: location.region,
-          city: location.city,
-        },
-        $setOnInsert: { ip: safeIp, firstSeen: now },
-        $inc: { visitCount: 1 },
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: TELEGRAM_CHAT_ID,
+          // parse_mode ishlatilmaydi — foydalanuvchi matni HTML sifatida talqin qilinmasin
+          text: `📩 Yangi xabar!\n👤 Ism: ${name}\n✉️ Email: ${email}\n💬 Xabar: ${message}`,
+        }),
       },
-      { upsert: true, new: true },
     );
 
-    res.status(201).json({ success: true, data: visitor });
+    if (!tgResponse.ok) {
+      console.error("Telegram xatoligi:", await tgResponse.text());
+      return res
+        .status(502)
+        .json({ success: false, message: "Xabarni yuborib bo'lmadi." });
+    }
+
+    res.json({ success: true });
   } catch (error) {
-    console.error("Visitor track xatoligi:", error);
-    res.status(500).json({
-      success: false,
-      message: "Visitor ma'lumotlarini saqlashda xatolik yuz berdi!",
-      error: error.message,
-    });
+    serverError(res, "Contact xatoligi", error);
   }
 });
 
-app.post("/api/visitor/session", async (req, res) => {
-  try {
-    const ip = getClientIp(req);
-    const {
-      sessionId = "",
-      durationMs = 0,
-      currentPath = "/",
-      userAgent = "",
-      platform = "",
-      language = "",
-      screen = "",
-      timezone = "",
-    } = req.body || {};
+// ─── Visitor tracking ──────────────────────────────────────────────────────
+const buildVisitorUpdate = (req, body) => {
+  const userAgent = str(body.userAgent, 500);
+  const parsed = parseUserAgent(userAgent, {
+    model: str(body.model, 60),
+    platformVersion: str(body.platformVersion, 20),
+  });
+  const location = getLocationFromHeaders(req);
+  return {
+    sessionId: str(body.sessionId, 100),
+    lastSeen: new Date(),
+    lastPath: str(body.currentPath, 200) || "/",
+    userAgent,
+    browser: parsed.browser,
+    os: parsed.os,
+    deviceType: parsed.deviceType,
+    deviceModel: parsed.deviceModel,
+    deviceBrand: parsed.deviceBrand,
+    deviceName: parsed.deviceName,
+    osVersion: parsed.osVersion,
+    platform: str(body.platform, 50),
+    language: str(body.language, 20),
+    screen: str(body.screen, 20),
+    timezone: str(body.timezone, 60),
+    country: location.country,
+    region: location.region,
+    city: location.city,
+  };
+};
 
-    const safeIp = ip === "unknown" ? `unknown-${sessionId || Date.now()}` : ip;
-    const safeDuration = Number(durationMs) || 0;
-    const location = getLocationFromHeaders(req);
-    const parsed = parseUserAgent(userAgent);
+// `req.ip` trust proxy orqali to'g'ri aniqlanadi; X-Forwarded-For sarlavhasini
+// qo'lda o'qish uni soxtalashtirishga imkon berardi.
+const visitorKey = (req, body) =>
+  req.ip || `unknown-${str(body.sessionId, 100) || Date.now()}`;
+
+app.post("/api/visitor/track", visitorLimiter, async (req, res) => {
+  try {
+    const body = parseBody(req);
+    const ip = visitorKey(req, body);
     const now = new Date();
 
-    const visitor = await Visitor.findOneAndUpdate(
-      { ip: safeIp },
+    await Visitor.findOneAndUpdate(
+      { ip },
       {
-        $set: {
-          sessionId,
-          lastSeen: now,
-          lastPath: currentPath || "/",
-          userAgent,
-          browser: parsed.browser,
-          os: parsed.os,
-          deviceType: parsed.deviceType,
-          platform,
-          language,
-          screen,
-          timezone,
-          country: location.country,
-          region: location.region,
-          city: location.city,
-          lastSessionDurationMs: safeDuration,
-        },
-        $setOnInsert: { ip: safeIp, firstSeen: now },
-        $inc: { totalDurationMs: safeDuration },
+        $set: buildVisitorUpdate(req, body),
+        $setOnInsert: { ip, firstSeen: now },
+        $inc: { visitCount: 1 },
       },
-      { upsert: true, new: true },
+      { upsert: true },
     );
 
-    res.status(200).json({ success: true, data: visitor });
+    // Ichki ma'lumotlarni (IP va h.k.) ochiq endpointdan qaytarmaymiz
+    res.status(204).end();
   } catch (error) {
-    console.error("Visitor session xatoligi:", error);
-    res.status(500).json({
-      success: false,
-      message: "Visitor seansi yangilashda xatolik yuz berdi!",
-      error: error.message,
-    });
+    serverError(res, "Visitor track xatoligi", error);
+  }
+});
+
+app.post("/api/visitor/session", visitorLimiter, async (req, res) => {
+  try {
+    const body = parseBody(req);
+    const ip = visitorKey(req, body);
+    const now = new Date();
+    // Klient endi har safar faqat oxirgi yuborilgandan beri o'tgan vaqtni
+    // (delta) yuboradi. Bitta so'rovda 1 soatdan ortiq qo'shilmaydi.
+    const delta = Math.min(Math.max(Number(body.durationMs) || 0, 0), 3_600_000);
+
+    await Visitor.findOneAndUpdate(
+      { ip },
+      {
+        $set: buildVisitorUpdate(req, body),
+        $setOnInsert: { ip, firstSeen: now },
+        $inc: { totalDurationMs: delta },
+      },
+      { upsert: true },
+    );
+
+    res.status(204).end();
+  } catch (error) {
+    serverError(res, "Visitor session xatoligi", error);
   }
 });
 
 app.get("/api/visitor", authMiddleware, async (req, res) => {
   try {
-    const visitors = await Visitor.find().sort({ lastSeen: -1 });
-    res.status(200).json({
-      success: true,
-      count: visitors.length,
-      data: visitors,
+    const visitors = await Visitor.find().sort({ lastSeen: -1 }).limit(1000).lean();
+    // Model maydonlari qo'shilishidan oldingi yozuvlar uchun saqlangan
+    // User-Agent'dan qayta hisoblaymiz
+    const data = visitors.map((v) => {
+      if (v.deviceModel || !v.userAgent) return v;
+      const p = parseUserAgent(v.userAgent);
+      return {
+        ...v,
+        browser: p.browser,
+        deviceModel: p.deviceModel,
+        deviceBrand: p.deviceBrand,
+        deviceName: p.deviceName,
+        osVersion: v.osVersion || p.osVersion,
+      };
     });
+    res.status(200).json({ success: true, count: data.length, data });
   } catch (error) {
-    console.error("Visitorlarni olishda xatolik:", error);
-    res.status(500).json({
-      success: false,
-      message: "Visitor ma'lumotlarini olishda xatolik yuz berdi!",
-      error: error.message,
-    });
+    serverError(res, "Visitorlarni olishda xatolik", error);
   }
 });
 
-// 📝 8. YANGI MAQOLA YARATISH (CREATE) - FAKAT HAVSIZ ADMIN UCHUN
+// ─── Postlar ───────────────────────────────────────────────────────────────
+const SANITIZE_OPTIONS = {
+  allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+    "img",
+    "iframe",
+    "h1",
+    "h2",
+    "u",
+    "s",
+    "span",
+  ]),
+  allowedAttributes: {
+    ...sanitizeHtml.defaults.allowedAttributes,
+    img: ["src", "alt", "title", "width", "height"],
+    iframe: ["src", "width", "height", "allowfullscreen"],
+    span: ["class"],
+    p: ["class"],
+    li: ["class", "data-list"],
+    ol: ["class"],
+    a: ["href", "name", "target", "rel"],
+  },
+  allowedSchemesByTag: {
+    img: ["data", "https"],
+    iframe: ["https"],
+  },
+  // iframe faqat ishonchli video platformalardan
+  allowedIframeHostnames: [
+    "www.youtube.com",
+    "youtube.com",
+    "www.youtube-nocookie.com",
+    "player.vimeo.com",
+  ],
+  transformTags: {
+    a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+  },
+};
+
+const makeSlug = () => crypto.randomBytes(5).toString("base64url").slice(0, 7);
+
 app.post("/api/post", authMiddleware, writeLimiter, async (req, res) => {
   try {
-    const { sarlavha, rasm, matn, data, sluge } = req.body;
+    const { sarlavha, rasm, matn } = req.body || {};
 
-    // Ma'lumotlarni validatsiya qilish
     if (!sarlavha || typeof sarlavha !== "string" || !sarlavha.trim()) {
       return res
         .status(400)
         .json({ success: false, message: "Sarlavha kiritilishi shart!" });
     }
 
-    if (!rasm || typeof rasm !== "string" || !rasm.trim()) {
+    // Rasm ixtiyoriy, lekin kiritilgan bo'lsa to'g'ri https:// URL bo'lishi kerak
+    const cleanRasm = typeof rasm === "string" ? rasm.trim() : "";
+    if (cleanRasm && !/^https:\/\/\S+$/i.test(cleanRasm)) {
       return res.status(400).json({
         success: false,
-        message: "Rasm URL-manzili kiritilishi shart!",
+        message: "Rasm URL-manzili https:// bilan boshlanishi kerak!",
       });
     }
 
-    // XSS Hujumlaridan himoyalash uchun HTML tozalash
-    const tozalanganMatn = sanitizeHtml(
-      matn ? matn.replace(/&nbsp;/g, " ") : "",
-      {
-        allowedTags: sanitizeHtml.defaults.allowedTags.concat([
-          "img",
-          "iframe",
-          "h1",
-          "h2",
-          "h3",
-          "h4",
-          "u",
-          "span",
-          "blockquote",
-        ]),
-        allowedAttributes: {
-          ...sanitizeHtml.defaults.allowedAttributes,
-          img: ["src", "alt", "title", "width", "height"],
-          iframe: ["src", "width", "height", "frameborder", "allowfullscreen"],
-          span: ["style", "class"],
-          a: ["href", "name", "target", "rel"],
-        },
-        allowedSchemesByTag: {
-          img: ["data", "http", "https"],
-          iframe: ["http", "https"],
-        },
-      },
+    // Matn ixtiyoriy. Bo'sh Quill muharriri "<p><br></p>" qaytaradi —
+    // bunday holatda bo'sh satr saqlanadi.
+    let cleanMatn = sanitizeHtml(
+      typeof matn === "string" ? matn.replace(/&nbsp;/g, " ") : "",
+      SANITIZE_OPTIONS,
     );
-
-    const cleanSarlavha = sanitizeHtml(sarlavha, {
+    const hasText = cleanMatn.replace(/<[^>]*>/g, "").trim().length > 0;
+    const hasMedia = /<(img|iframe)\b/i.test(cleanMatn);
+    if (!hasText && !hasMedia) cleanMatn = "";
+    const cleanSarlavha = sanitizeHtml(sarlavha.trim(), {
       allowedTags: [],
       allowedAttributes: {},
-    });
+    }).slice(0, 200);
 
-    // Yangi post ob'ektini yaratamiz
-    const newPost = new Post({
+    // Slug va sana faqat serverda yaratiladi (klientga ishonmaymiz)
+    let sluge = makeSlug();
+    while (await Post.exists({ sluge })) sluge = makeSlug();
+
+    const savedPost = await Post.create({
       sarlavha: cleanSarlavha,
-      rasm: rasm.trim(),
-      matn: tozalanganMatn,
-      data: data || new Date().toISOString(),
-      sluge: sluge || Math.random().toString(36).substring(2, 9),
+      rasm: cleanRasm,
+      matn: cleanMatn,
+      data: new Date().toISOString(),
+      sluge,
     });
-
-    const savedPost = await newPost.save();
 
     res.status(201).json({
       success: true,
@@ -425,87 +438,94 @@ app.post("/api/post", authMiddleware, writeLimiter, async (req, res) => {
       data: savedPost,
     });
   } catch (error) {
-    console.error("Saqlashda xatolik:", error);
-    res.status(500).json({
-      success: false,
-      message: "Serverda xatolik yuz berdi! ❌",
-      error: error.message,
-    });
+    serverError(res, "Saqlashda xatolik", error);
   }
 });
 
-// 📖 9. BARCHA MAQOLALARNI OLISH (PUBLIC READ)
+// Ro'yxat uchun to'liq matn kerak emas — trafikni tejaymiz
 app.get("/api/post", async (req, res) => {
   try {
-    const posts = await Post.find().sort({ data: -1 });
-
-    res.status(200).json({
-      success: true,
-      count: posts.length,
-      data: posts,
-    });
+    const posts = await Post.find({}, { matn: 0 }).sort({ data: -1 }).lean();
+    res.status(200).json({ success: true, count: posts.length, data: posts });
   } catch (error) {
-    console.error("Ma'lumotlarni olishda xatolik:", error);
-    res.status(500).json({
-      success: false,
-      message: "Ma'lumotlarni yuklashda xatolik yuz berdi! ❌",
-      error: error.message,
-    });
+    serverError(res, "Postlarni olishda xatolik", error);
   }
 });
 
-// 👁️ 10. KO'RILDI SONINI OSHIRISH (PUBLIC VIEW)
+// Bitta postni slug bo'yicha olish (avval frontend barcha postlarni yuklab,
+// ichidan qidirardi)
+app.get("/api/post/:slug", async (req, res) => {
+  try {
+    const post = await Post.findOne({ sluge: str(req.params.slug, 50) }).lean();
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Maqola topilmadi" });
+    }
+    res.status(200).json({ success: true, data: post });
+  } catch (error) {
+    serverError(res, "Postni olishda xatolik", error);
+  }
+});
+
 app.post("/api/post/view/:id", async (req, res) => {
   try {
     const postId = req.params.id;
-
     if (!mongoose.Types.ObjectId.isValid(postId)) {
-      return res.status(400).json({ message: "Yaroqsiz post ID ❌" });
+      return res.status(400).json({ success: false, message: "Yaroqsiz post ID ❌" });
     }
 
     const updatedPost = await Post.findByIdAndUpdate(
       postId,
       { $inc: { korildi: 1 } },
-      { returnDocument: "after" },
+      { returnDocument: "after", projection: { korildi: 1 } },
     );
 
     if (!updatedPost) {
-      return res.status(404).json({ message: "Post topilmadi" });
+      return res.status(404).json({ success: false, message: "Post topilmadi" });
     }
 
     res.status(200).json({ success: true, views: updatedPost.korildi });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: "Serverda xatolik yuz berdi" });
+  } catch (error) {
+    serverError(res, "View xatoligi", error);
   }
 });
 
-// 🗑️ 11. MAQOLANI O'CHIRISH (DELETE) - FAQAT HAVSIZ ADMIN UCHUN
 app.delete("/api/post/:id", authMiddleware, writeLimiter, async (req, res) => {
   try {
     const postId = req.params.id;
-
     if (!mongoose.Types.ObjectId.isValid(postId)) {
-      return res.status(400).json({ message: "Yaroqsiz ID formati! ❌" });
+      return res.status(400).json({ success: false, message: "Yaroqsiz ID formati! ❌" });
     }
 
-    const ocharotganPost = await Post.findByIdAndDelete(postId);
-
-    if (!ocharotganPost) {
-      return res.status(404).json({ message: "Maqola topilmadi! ❌" });
+    const deleted = await Post.findByIdAndDelete(postId);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: "Maqola topilmadi! ❌" });
     }
 
     res
       .status(200)
       .json({ success: true, message: "Maqola muvaffaqiyatli o'chirildi! 🎉" });
-  } catch (err) {
-    console.error("O'chirishda xatolik:", err);
-    res.status(500).json({ error: err.message });
+  } catch (error) {
+    serverError(res, "O'chirishda xatolik", error);
   }
 });
 
-// 🖥️ Serverni ishga tushirish
+// ─── 404 va umumiy xato ishlovchi ─────────────────────────────────────────
+app.use("/api", (req, res) => {
+  res.status(404).json({ success: false, message: "Endpoint topilmadi" });
+});
+
+// eslint-disable-next-line no-unused-vars
+app.use((err, req, res, next) => {
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({ success: false, message: "Noto'g'ri JSON" });
+  }
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "So'rov hajmi juda katta" });
+  }
+  serverError(res, "Kutilmagan xato", err);
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`Server ${PORT}-portda xavfsiz rejimda ishladi... 🚀`);
+  console.log(`Server ${PORT}-portda ishga tushdi 🚀`);
 });

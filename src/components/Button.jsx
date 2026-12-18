@@ -1,4 +1,3 @@
-import React from "react";
 import { IoClose } from "react-icons/io5";
 
 export function Button({ children, onClick, className, disabled, type = "button" }) {
@@ -9,18 +8,18 @@ export function Button({ children, onClick, className, disabled, type = "button"
   );
 }
 
-export function CloseButton({ onClick, className = "", ...props }) {
+export function CloseButton({ onClick, className = "", label = "Yopish", ...props }) {
   return (
     <button
       type="button"
-      className={className}
+      className={`icon-btn ${className}`}
       onClick={onClick}
+      aria-label={label}
       {...props}
     >
-      <IoClose />
+      <IoClose aria-hidden="true" />
     </button>
   );
 }
 
 export default Button;
-

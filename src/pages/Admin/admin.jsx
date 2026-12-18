@@ -1,541 +1,573 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import ReactQuill from "react-quill-new";
+import {
+  FiLogOut,
+  FiFileText,
+  FiPlus,
+  FiUsers,
+  FiEye,
+  FiTrash2,
+  FiExternalLink,
+  FiCheckCircle,
+  FiAlertCircle,
+  FiImage,
+} from "react-icons/fi";
 import { usePosts } from "../blog/usePosts";
-import { FaRegTrashCan, FaUsers } from "react-icons/fa6";
-import { FiLogOut } from "react-icons/fi";
+import { formatDate } from "../blog/format";
+import SEO from "../../components/SEO";
+import { useModal } from "../../hooks/useModal";
+import { API_URL as api } from "../../data/site";
+import AdminVisitors from "./AdminVisitors";
+import { formatNumber, isToday } from "./adminUtils";
 
 import "./admin.css";
 import "react-quill-new/dist/quill.snow.css";
 
-function Admin() {
-  const [password, setPassword] = useState("");
-  const [token, setToken] = useState(
-    () => sessionStorage.getItem("admin_token") || "",
+const EMPTY_POST = { sarlavha: "", rasm: "", matn: "" };
+
+const QUILL_MODULES = {
+  toolbar: [
+    [{ header: [1, 2, 3, false] }],
+    ["bold", "italic", "underline", "blockquote"],
+    [{ list: "ordered" }, { list: "bullet" }],
+    ["link", "clean"],
+  ],
+};
+
+const storage = {
+  get: (k) => {
+    try {
+      return sessionStorage.getItem(k) || "";
+    } catch {
+      return "";
+    }
+  },
+  set: (k, v) => {
+    try {
+      sessionStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  },
+  remove: (k) => {
+    try {
+      sessionStorage.removeItem(k);
+    } catch {
+      /* ignore */
+    }
+  },
+};
+
+/* ── Kichik UI bo'laklari ─────────────────────────────── */
+
+function Toast({ toast }) {
+  if (!toast) return null;
+  const Icon = toast.type === "error" ? FiAlertCircle : FiCheckCircle;
+  return createPortal(
+    <div className={`admin-toast admin-toast-${toast.type}`} role="status" key={toast.id}>
+      <Icon aria-hidden="true" /> {toast.message}
+    </div>,
+    document.body,
   );
+}
+
+function ConfirmDialog({ title, text, confirmLabel, onConfirm, onCancel, busy }) {
+  useModal(true, onCancel);
+  return createPortal(
+    <div className="admin-dialog-backdrop" onClick={onCancel}>
+      <div
+        className="admin-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-title"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="admin-dialog-icon">
+          <FiTrash2 />
+        </div>
+        <h3 id="confirm-title">{title}</h3>
+        <p>{text}</p>
+        <div className="admin-dialog-actions">
+          <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+            Bekor qilish
+          </button>
+          <button type="button" className="btn admin-danger" onClick={onConfirm} disabled={busy}>
+            {busy ? "O'chirilmoqda..." : confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function StatCard({ icon: Icon, label, value, hint }) {
+  return (
+    <div className="admin-stat">
+      <span className="admin-stat-icon">
+        <Icon />
+      </span>
+      <div>
+        <p className="admin-stat-label">{label}</p>
+        <p className="admin-stat-value">{value}</p>
+        {hint && <p className="admin-stat-hint">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+/* ── Asosiy komponent ─────────────────────────────────── */
+
+function Admin() {
+  const [token, setToken] = useState(() => storage.get("admin_token"));
   const [isAuthorized, setIsAuthorized] = useState(false);
+  // Saqlangan token bo'lsagina tekshiruv kerak
+  const [verifying, setVerifying] = useState(() => Boolean(storage.get("admin_token")));
+
+  const [password, setPassword] = useState("");
   const [loginError, setLoginError] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [verifying, setVerifying] = useState(true);
-  const [showVisitors, setShowVisitors] = useState(false);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  const [tab, setTab] = useState("posts"); // posts | new | visitors
+  const [newPost, setNewPost] = useState(EMPTY_POST);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState("");
+  const [toDelete, setToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
   const [visitors, setVisitors] = useState([]);
   const [visitorsLoading, setVisitorsLoading] = useState(false);
   const [visitorsError, setVisitorsError] = useState("");
 
-  const [yangiMaqola, setYangiMaqola] = useState({
-    sarlavha: "",
-    rasm: "",
-    matn: "",
-    data: "",
-    sluge: "",
-  });
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
 
   const { posts, isLoading, error: postsError, refetch } = usePosts();
-  const api = import.meta.env.VITE_API_URL;
 
-  // 🔄 Token haqiqiyligini tekshirish
-  useEffect(() => {
-    const verifyToken = async () => {
-      const savedToken = sessionStorage.getItem("admin_token");
-      if (!savedToken) {
-        setVerifying(false);
-        setIsAuthorized(false);
-        return;
-      }
+  const showToast = useCallback((message, type = "success") => {
+    clearTimeout(toastTimer.current);
+    setToast({ message, type, id: Date.now() });
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
 
-      try {
-        const response = await fetch(`${api}/api/admin/verify`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${savedToken}`,
-          },
-        });
+  useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-        if (response.ok) {
-          setIsAuthorized(true);
-          setToken(savedToken);
-        } else {
-          sessionStorage.removeItem("admin_token");
-          setToken("");
-          setIsAuthorized(false);
-        }
-      } catch (err) {
-        console.error("Token tekshirishda xatolik:", err);
-      } finally {
-        setVerifying(false);
-      }
-    };
-
-    verifyToken();
-  }, [api]);
-
-  const modules = {
-    toolbar: [
-      [{ header: [1, 2, 3, false] }],
-      ["bold", "italic", "underline", "blockquote"],
-      [{ list: "ordered" }, { list: "bullet" }],
-      ["link", "clean"],
-    ],
-  };
-
-  // 🔐 BACKEND GA HAVSIZ LOGIN SO'ROVI YUBORISH
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
-    setLoginError("");
-    setLoading(true);
-
-    try {
-      const response = await fetch(`${api}/api/admin/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ password }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok && data.success && data.token) {
-        sessionStorage.setItem("admin_token", data.token);
-        setToken(data.token);
-        setIsAuthorized(true);
-        setPassword("");
-        setLoginError("");
-      } else {
-        setLoginError(data.message || "Xato parol! ❌");
-      }
-    } catch (err) {
-      console.error("Login so'rovida xatolik:", err);
-      setLoginError("Server bilan ulanishda xatolik yuz berdi! ❌");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    sessionStorage.removeItem("admin_token");
+  const logout = useCallback((message) => {
+    storage.remove("admin_token");
     setToken("");
     setIsAuthorized(false);
-  };
+    setVisitors([]);
+    if (message) setLoginError(message);
+  }, []);
 
-  const formatDuration = (ms = 0) => {
-    const totalSeconds = Math.floor(Number(ms) / 1000);
-    const hours = Math.floor(totalSeconds / 3600);
-    const minutes = Math.floor((totalSeconds % 3600) / 60);
-    const seconds = totalSeconds % 60;
-    return `${hours} soat ${minutes} daqiqa ${seconds} soniya`;
-  };
-
-  const handleOpenVisitors = async () => {
-    setShowVisitors(true);
-    setVisitorsError("");
-
-    if (visitors.length > 0) return;
-
-    setVisitorsLoading(true);
-    try {
-      const response = await fetch(`${api}/api/visitor`, {
+  const authFetch = useCallback(
+    async (path, options = {}) => {
+      const response = await fetch(`${api}${path}`, {
+        ...options,
         headers: {
+          ...(options.body ? { "Content-Type": "application/json" } : {}),
           Authorization: `Bearer ${token}`,
         },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Visitorlarni olishda xatolik");
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) {
+        logout("Seans muddati tugadi. Qaytadan kiring.");
+        throw new Error("unauthorized");
       }
+      if (!response.ok) throw new Error(data.message || "Xatolik yuz berdi");
+      return data;
+    },
+    [token, logout],
+  );
 
+  // Sahifa ochilganda saqlangan tokenni tekshirish
+  useEffect(() => {
+    if (!token) return;
+    fetch(`${api}/api/admin/verify`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((res) => {
+        if (res.ok) setIsAuthorized(true);
+        else logout();
+      })
+      .catch(() => setLoginError("Server bilan bog'lanib bo'lmadi."))
+      .finally(() => setVerifying(false));
+    // faqat birinchi ochilishda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const loadVisitors = useCallback(async () => {
+    setVisitorsLoading(true);
+    setVisitorsError("");
+    try {
+      const data = await authFetch("/api/visitor");
       setVisitors(data.data || []);
-    } catch (error) {
-      setVisitorsError(error.message || "Visitorlarni olishda xatolik yuz berdi");
+    } catch (err) {
+      if (err.message !== "unauthorized") setVisitorsError(err.message);
     } finally {
       setVisitorsLoading(false);
     }
-  };
+  }, [authFetch]);
 
-  // 📝 MAQOLA QO'SHISH (JWT TOKEN BILAN HAVSIZ SO'ROV)
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    setLoading(true);
+  // Kirgandan keyin statistikalar uchun visitorlarni bir marta yuklaymiz
+  useEffect(() => {
+    if (!isAuthorized) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadVisitors();
+  }, [isAuthorized, loadVisitors]);
 
-    const generateRandomSlug = () => {
-      const belgilar =
-        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-      let slug = "";
-      for (let i = 0; i < 7; i++) {
-        const randomIndeks = Math.floor(Math.random() * belgilar.length);
-        slug += belgilar.charAt(randomIndeks);
-      }
-      return slug;
+  const stats = useMemo(() => {
+    const list = posts || [];
+    return {
+      posts: list.length,
+      views: list.reduce((s, p) => s + (p.korildi || 0), 0),
+      visitors: visitors.length,
+      today: visitors.filter((v) => isToday(v.lastSeen)).length,
     };
+  }, [posts, visitors]);
 
-    const yuboriladiganMaqola = {
-      ...yangiMaqola,
-      matn: yangiMaqola.matn ? yangiMaqola.matn.replace(/&nbsp;/g, " ") : "",
-      data: new Date().toISOString(),
-      sluge: generateRandomSlug(),
-    };
+  /* ── Handlerlar ─────────────────────────────────────── */
 
+  const handleLogin = async (e) => {
+    e.preventDefault();
+    setLoginError("");
+    setLoginLoading(true);
     try {
-      const response = await fetch(`${api}/api/post`, {
+      const response = await fetch(`${api}/api/admin/login`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(yuboriladiganMaqola),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
       });
-
-      const resData = await response.json();
-
-      if (response.ok) {
-        alert("Maqola muvaffaqiyatli saqlandi! 🎉");
-        setYangiMaqola({
-          sarlavha: "",
-          rasm: "",
-          matn: "",
-          data: "",
-          sluge: "",
-        });
-        if (refetch) refetch();
-      } else if (response.status === 401) {
-        alert("Seans muddati tugadi! Qayta kirishingiz kerak. 🔐");
-        handleLogout();
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.token) {
+        storage.set("admin_token", data.token);
+        setToken(data.token);
+        setIsAuthorized(true);
+        setPassword("");
       } else {
-        alert(`Xatolik yuz berdi: ${resData.message || "Xatolik"}`);
+        setLoginError(data.message || "Xato parol!");
       }
-    } catch (err) {
-      console.error("Ulanishda xatolik:", err);
-      alert("Server bilan ulanishda xatolik yuz berdi! ❌");
+    } catch {
+      setLoginError("Server bilan bog'lanib bo'lmadi.");
     } finally {
-      setLoading(false);
+      setLoginLoading(false);
     }
   };
 
-  // 🗑️ MAQOLANI O'CHIRISH (JWT TOKEN BILAN HAVSIZ SO'ROV)
-  const handleDeletePost = async (id) => {
-    if (!window.confirm("Rostdan ham ushbu maqolani o'chirmoqchimisiz?"))
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setFormError("");
+    if (!newPost.sarlavha.trim()) {
+      setFormError("Sarlavha kiritilishi shart.");
       return;
-
+    }
+    setSaving(true);
     try {
-      const response = await fetch(`${api}/api/post/${id}`, {
-        method: "DELETE",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+      await authFetch("/api/post", {
+        method: "POST",
+        body: JSON.stringify({
+          sarlavha: newPost.sarlavha.trim(),
+          rasm: newPost.rasm.trim(),
+          matn: newPost.matn,
+        }),
       });
-
-      const resData = await response.json();
-
-      if (response.status === 401) {
-        alert("Seans muddati tugadi! Qayta kirishingiz kerak. 🔐");
-        handleLogout();
-        return;
-      }
-
-      if (!response.ok) {
-        alert(resData.message || "O'chirishda xatolik yuz berdi.");
-        return;
-      }
-
-      alert("Muvaffaqiyatli o'chirildi!");
-      if (refetch) {
-        refetch();
-      } else {
-        window.location.reload();
-      }
+      setNewPost(EMPTY_POST);
+      await refetch();
+      showToast("Maqola muvaffaqiyatli chop etildi");
+      setTab("posts");
     } catch (err) {
-      console.error(err);
-      alert("Serverga ulanishda xatolik yuz berdi ❌");
+      if (err.message !== "unauthorized") setFormError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
+
+  const handleDelete = async () => {
+    if (!toDelete) return;
+    setDeleting(true);
+    try {
+      await authFetch(`/api/post/${toDelete._id}`, { method: "DELETE" });
+      await refetch();
+      showToast("Maqola o'chirildi");
+    } catch (err) {
+      if (err.message !== "unauthorized") showToast(err.message, "error");
+    } finally {
+      setDeleting(false);
+      setToDelete(null);
+    }
+  };
+
+  /* ── Holatlar ───────────────────────────────────────── */
 
   if (verifying) {
     return (
-      <div className="admin-login-wrapper">
-        <p style={{ textAlign: "center", color: "#fff" }}>
-          Avtorizatsiya tekshirilmoqda... ⏳
-        </p>
+      <div className="state-box" style={{ minHeight: "50vh", justifyContent: "center" }}>
+        <SEO title="Admin" noindex />
+        <div className="spinner" />
+        <p>Avtorizatsiya tekshirilmoqda...</p>
       </div>
     );
   }
 
-  // 1. Avtorizatsiyadan o'tmagan bo'lsa Login shakli
   if (!isAuthorized) {
     return (
-      <div className="admin-login-wrapper">
+      <div className="admin-page admin-login-wrapper page-enter">
+        <SEO title="Admin" noindex />
         <div className="ad-sticker">
-          <img
-            src="https://cdn2.cdnstep.com/c3GC7J6TTfnVDjyJufA4/26.thumb128.webp"
-            alt=""
-          />
+          <img src="https://cdn2.cdnstep.com/c3GC7J6TTfnVDjyJufA4/26.thumb128.webp" alt="" />
         </div>
-        <form onSubmit={handleLoginSubmit} className="admin-login">
-          <h3>Admin panelga kirish 🔐</h3>
-          <div className="form-group">
-            <input
-              type="password"
-              placeholder="Parolni kiriting"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              disabled={loading}
-            />
-          </div>
-          {loginError && <p className="error-message">{loginError}</p>}
-          <button type="submit" disabled={loading}>
-            {loading ? "Tekshirilmoqda..." : "Tasdiqlash"}
+        <form onSubmit={handleLogin} className="admin-login">
+          <h1>Admin panel</h1>
+          <p className="admin-login-sub">Davom etish uchun parolni kiriting</p>
+          <input
+            type="password"
+            autoComplete="current-password"
+            aria-label="Parol"
+            placeholder="Parol"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            disabled={loginLoading}
+            autoFocus
+          />
+          {loginError && <p className="admin-error">{loginError}</p>}
+          <button type="submit" className="btn btn-primary" disabled={loginLoading}>
+            {loginLoading ? "Tekshirilmoqda..." : "Kirish"}
           </button>
         </form>
       </div>
     );
   }
 
-  // 2. Postlar yuklanayotgan bo'lsa Skeleton
-  if (isLoading) {
-    return (
-      <div className="blog-container">
-        <div
-          className="skeleton skeleton-title"
-          style={{ marginBottom: "20px", width: "150px", height: "32px" }}
-        ></div>
-        <div className="blog-grid">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="skeleton-card-wrapper">
-              <div
-                className="skeleton skeleton-text"
-                style={{ width: "80px", height: "16px", marginBottom: "10px" }}
-              ></div>
-              <div className="blog-card skeleton-card">
-                <div
-                  className="skeleton skeleton-text"
-                  style={{ width: "90%", height: "28px", marginBottom: "20px" }}
-                ></div>
-                <div className="skeleton skeleton-img"></div>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    );
-  }
+  const TABS = [
+    { id: "posts", label: "Maqolalar", icon: FiFileText, count: stats.posts },
+    { id: "new", label: "Yangi maqola", icon: FiPlus },
+    { id: "visitors", label: "Visitorlar", icon: FiUsers, count: stats.visitors },
+  ];
 
-  // 3. Postlarni yuklashda xatolik bo'lsa
-  if (postsError) {
-    return (
-      <div className="error-message">
-        Postlarni yuklashda xatolik yuz berdi...
-      </div>
-    );
-  }
-
-  // 4. Asosiy Admin Interfeysi
   return (
-    <div className="admin">
-      <div
-        className="admin-header-actions"
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          padding: "10px 20px",
-          gap: "10px",
-          flexWrap: "wrap",
-        }}
-      >
-        <button
-          onClick={handleOpenVisitors}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            background: "#2e86ff",
-            color: "#fff",
-            border: "none",
-            padding: "8px 16px",
-            borderRadius: "10px",
-            cursor: "pointer",
-            fontWeight: "600",
-          }}
-        >
-          <FaUsers /> Visitorlar
-        </button>
-        <button
-          onClick={handleLogout}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            background: "#ff4a4a",
-            color: "#fff",
-            border: "none",
-            padding: "8px 16px",
-            borderRadius: "10px",
-            cursor: "pointer",
-            fontWeight: "600",
-          }}
-        >
+    <div className="admin-page page-enter">
+      <SEO title="Admin" noindex />
+
+      {/* Sarlavha */}
+      <header className="admin-header">
+        <div>
+          <h1>Admin panel</h1>
+          <p>Maqolalarni boshqarish va sayt statistikasini kuzatish</p>
+        </div>
+        <button type="button" className="btn admin-logout" onClick={() => logout()}>
           <FiLogOut /> Chiqish
         </button>
-      </div>
-      <div className="admin-container">
-        <h3>Yangi maqola yozish</h3>
+      </header>
 
-        <form onSubmit={handleSubmit} className="admin-form">
-          <div className="form-group">
-            <label>Maqola sarlavhasi</label>
-            <input
-              type="text"
-              required
-              placeholder="Maqola uchun sarlavha"
-              value={yangiMaqola.sarlavha}
-              onChange={(e) =>
-                setYangiMaqola({ ...yangiMaqola, sarlavha: e.target.value })
-              }
-            />
-          </div>
+      {/* Umumiy statistika */}
+      <section className="admin-stats" aria-label="Umumiy statistika">
+        <StatCard icon={FiFileText} label="Maqolalar" value={formatNumber(stats.posts)} />
+        <StatCard icon={FiEye} label="Jami ko'rishlar" value={formatNumber(stats.views)} />
+        <StatCard
+          icon={FiUsers}
+          label="Visitorlar"
+          value={visitorsLoading && !visitors.length ? "…" : formatNumber(stats.visitors)}
+          hint={visitors.length ? `Bugun: ${formatNumber(stats.today)}` : null}
+        />
+      </section>
 
-          <div className="form-group">
-            <label>Maqola uchun rasm URL-manzili</label>
-            <input
-              type="text"
-              required
-              placeholder="https://example.com/image.jpg"
-              value={yangiMaqola.rasm}
-              onChange={(e) =>
-                setYangiMaqola({ ...yangiMaqola, rasm: e.target.value })
-              }
-            />
-          </div>
-
-          <div className="form-group editor-group">
-            <label>Maqola matni</label>
-            <ReactQuill
-              theme="snow"
-              modules={modules}
-              value={yangiMaqola.matn}
-              onChange={(content) =>
-                setYangiMaqola({ ...yangiMaqola, matn: content })
-              }
-              placeholder="Maqola matnini formatlab yozing..."
-            />
-          </div>
-
-          <button type="submit" className="submit-btn" disabled={loading}>
-            {loading ? "Yuborilmoqda..." : "Maqola tayyor"}
-          </button>
-        </form>
-      </div>
-
-      <div className="blog-container">
-        <h2 style={{ marginBottom: "20px" }}>Mavjud bloglar</h2>
-        <div className="blog-grid">
-          {posts &&
-            posts.map((post) => (
-              <div key={post._id || post.id}>
-                <div className="admin-post-date">
-                  <p>{new Date(post.data).toLocaleDateString("uz-UZ")}</p>
-                  <button onClick={() => handleDeletePost(post._id)}>
-                    <FaRegTrashCan />
-                  </button>
-                </div>
-                <div className="blog-card">
-                  <Link to={`/blog/${post.sluge}`}>
-                    <div>
-                      <h2>{post.sarlavha}</h2>
-                    </div>
-                    <div className="blog-img">
-                      <img src={post.rasm} alt={post.sarlavha} />
-                    </div>
-                  </Link>
-                </div>
-              </div>
-            ))}
-        </div>
-      </div>
-
-      {showVisitors && (
-        <div
-          className="visitor-modal-backdrop"
-          onClick={() => setShowVisitors(false)}
-        >
-          <div
-            className="visitor-modal"
-            onClick={(event) => event.stopPropagation()}
+      {/* Bo'limlar */}
+      <nav className="admin-tabs" role="tablist" aria-label="Bo'limlar">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "active" : ""}
+            onClick={() => setTab(t.id)}
           >
-            <div className="visitor-modal-header">
-              <h3>Visitor ma'lumotlari</h3>
-              <button type="button" onClick={() => setShowVisitors(false)}>
-                Yopish
+            <t.icon aria-hidden="true" />
+            <span>{t.label}</span>
+            {typeof t.count === "number" && <em>{t.count}</em>}
+          </button>
+        ))}
+      </nav>
+
+      <section className="admin-panel" role="tabpanel">
+        {/* ── Maqolalar ro'yxati ── */}
+        {tab === "posts" && (
+          <>
+            <div className="admin-panel-head">
+              <h2>Barcha maqolalar</h2>
+              <button type="button" className="btn btn-primary" onClick={() => setTab("new")}>
+                <FiPlus /> Yangi maqola
               </button>
             </div>
 
-            {visitorsLoading ? (
-              <p className="visitor-status">Yuklanmoqda...</p>
-            ) : visitorsError ? (
-              <p className="error-message">{visitorsError}</p>
-            ) : visitors.length === 0 ? (
-              <p className="visitor-status">Hozircha visitor topilmadi.</p>
-            ) : (
-              <div className="visitor-table-wrap">
-                <table className="visitor-table">
-                  <thead>
-                    <tr>
-                      <th>IP</th>
-                      <th>Joylashuv</th>
-                      <th>Qurilma</th>
-                      <th>Brauzer / OS</th>
-                      <th>Til</th>
-                      <th>Vaqt</th>
-                      <th>Davomiylik</th>
-                      <th>Kirishi</th>
-                      <th>Oxirgi sahifa</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visitors.map((visitor) => (
-                      <tr key={visitor._id}>
-                        <td>{visitor.ip}</td>
-                        <td>
-                          {[visitor.country, visitor.region, visitor.city]
-                            .filter(Boolean)
-                            .join(", ") || "-"}
-                        </td>
-                        <td>{visitor.deviceType || "-"}</td>
-                        <td>
-                          {visitor.browser || "-"}
-                          <br />
-                          {visitor.os || "-"}
-                        </td>
-                        <td>{visitor.language || "-"}</td>
-                        <td>
-                          <small>
-                            Boshlanish:{" "}
-                            {visitor.firstSeen
-                              ? new Date(visitor.firstSeen).toLocaleString("uz-UZ")
-                              : "-"}
-                          </small>
-                          <br />
-                          <small>
-                            So'nggi:{" "}
-                            {visitor.lastSeen
-                              ? new Date(visitor.lastSeen).toLocaleString("uz-UZ")
-                              : "-"}
-                          </small>
-                        </td>
-                        <td>{formatDuration(visitor.totalDurationMs)}</td>
-                        <td>{visitor.visitCount}</td>
-                        <td>{visitor.lastPath || "/"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {isLoading ? (
+              <div className="state-box">
+                <div className="spinner" />
               </div>
+            ) : postsError ? (
+              <div className="state-box">
+                <h3>Maqolalarni yuklab bo'lmadi</h3>
+                <button type="button" className="btn btn-ghost" onClick={() => refetch()}>
+                  Qayta urinish
+                </button>
+              </div>
+            ) : !posts?.length ? (
+              <div className="state-box">
+                <h3>Hali maqola yo'q</h3>
+                <p>Birinchi maqolangizni yozing.</p>
+              </div>
+            ) : (
+              <ul className="admin-post-list">
+                {posts.map((post) => (
+                  <li key={post._id} className="admin-post-row">
+                    <div className="admin-post-thumb">
+                      {post.rasm ? (
+                        <img src={post.rasm} alt="" loading="lazy" />
+                      ) : (
+                        <FiImage aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="admin-post-info">
+                      <h3>{post.sarlavha}</h3>
+                      <p>
+                        <span>{formatDate(post.data)}</span>
+                        <span>
+                          <FiEye aria-hidden="true" /> {formatNumber(post.korildi)}
+                        </span>
+                        <code>/blog/{post.sluge}</code>
+                      </p>
+                    </div>
+                    <div className="admin-post-actions">
+                      <Link
+                        to={`/blog/${post.sluge}`}
+                        target="_blank"
+                        className="icon-btn"
+                        aria-label="Saytda ochish"
+                        title="Saytda ochish"
+                      >
+                        <FiExternalLink />
+                      </Link>
+                      <button
+                        type="button"
+                        className="icon-btn admin-delete"
+                        onClick={() => setToDelete(post)}
+                        aria-label="O'chirish"
+                        title="O'chirish"
+                      >
+                        <FiTrash2 />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
-        </div>
+          </>
+        )}
+
+        {/* ── Yangi maqola ── */}
+        {tab === "new" && (
+          <form onSubmit={handleCreate} className="admin-form">
+            <div className="admin-panel-head">
+              <h2>Yangi maqola</h2>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="post-title">
+                Sarlavha <span className="required-mark">*</span>
+              </label>
+              <input
+                id="post-title"
+                type="text"
+                maxLength={200}
+                required
+                placeholder="Maqola sarlavhasi"
+                value={newPost.sarlavha}
+                onChange={(e) => setNewPost((p) => ({ ...p, sarlavha: e.target.value }))}
+              />
+              <small className="field-hint">{newPost.sarlavha.length}/200</small>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="post-image">
+                Rasm manzili <span className="optional-hint">(ixtiyoriy)</span>
+              </label>
+              <input
+                id="post-image"
+                type="url"
+                pattern="https://.*"
+                title="Manzil https:// bilan boshlanishi kerak"
+                placeholder="https://example.com/image.jpg"
+                value={newPost.rasm}
+                onChange={(e) => setNewPost((p) => ({ ...p, rasm: e.target.value }))}
+              />
+              {newPost.rasm.startsWith("https://") && (
+                <img className="admin-image-preview" src={newPost.rasm} alt="Rasm ko'rinishi" />
+              )}
+            </div>
+
+            <div className="form-group">
+              <label>
+                Matn <span className="optional-hint">(ixtiyoriy)</span>
+              </label>
+              <ReactQuill
+                theme="snow"
+                modules={QUILL_MODULES}
+                value={newPost.matn}
+                onChange={(content) => setNewPost((p) => ({ ...p, matn: content }))}
+                placeholder="Maqola matnini yozing..."
+              />
+            </div>
+
+            {formError && <p className="admin-error">{formError}</p>}
+
+            <div className="admin-form-actions">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  setNewPost(EMPTY_POST);
+                  setFormError("");
+                }}
+                disabled={saving}
+              >
+                Tozalash
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? "Saqlanmoqda..." : "Chop etish"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* ── Visitorlar ── */}
+        {tab === "visitors" && (
+          <>
+            <div className="admin-panel-head">
+              <h2>Visitor ma'lumotlari</h2>
+            </div>
+            <AdminVisitors
+              visitors={visitors}
+              loading={visitorsLoading}
+              error={visitorsError}
+              onRefresh={loadVisitors}
+            />
+          </>
+        )}
+      </section>
+
+      {toDelete && (
+        <ConfirmDialog
+          title="Maqolani o'chirasizmi?"
+          text={`"${toDelete.sarlavha}" butunlay o'chiriladi. Bu amalni qaytarib bo'lmaydi.`}
+          confirmLabel="O'chirish"
+          busy={deleting}
+          onConfirm={handleDelete}
+          onCancel={() => !deleting && setToDelete(null)}
+        />
       )}
+
+      <Toast toast={toast} />
     </div>
   );
 }

@@ -1,50 +1,78 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { API_URL } from "../data/site";
 
-const API_URL = import.meta.env.VITE_API_URL;
-const START_KEY = "visitor_session_started_at";
 const SESSION_KEY = "visitor_session_id";
-const PATH_KEY = "visitor_last_path";
+const TRACKED_KEY = "visitor_tracked";
+const HEARTBEAT_MS = 15000;
 
-let hasTrackedSession = false;
-let heartbeatId = null;
-
-const getSessionId = () => {
-  const savedSessionId = sessionStorage.getItem(SESSION_KEY);
-  if (savedSessionId) return savedSessionId;
-
-  const newSessionId =
-    (typeof crypto !== "undefined" && crypto.randomUUID?.()) ||
-    `visitor-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  sessionStorage.setItem(SESSION_KEY, newSessionId);
-  return newSessionId;
+const storage = {
+  get(key) {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      sessionStorage.setItem(key, value);
+    } catch {
+      /* private rejim — e'tiborsiz qoldiramiz */
+    }
+  },
 };
 
+const getSessionId = () => {
+  let id = storage.get(SESSION_KEY);
+  if (!id) {
+    id =
+      (typeof crypto !== "undefined" && crypto.randomUUID?.()) ||
+      `visitor-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    storage.set(SESSION_KEY, id);
+  }
+  return id;
+};
+
+// Telefon modeli: Chrome/Edge/Yandex (Android) uni faqat User-Agent
+// Client Hints orqali beradi. Safari va Firefox'da bu API yo'q.
+let deviceHints = { model: "", platformVersion: "" };
+const deviceHintsReady = (async () => {
+  try {
+    const uad = navigator.userAgentData;
+    if (uad?.getHighEntropyValues) {
+      const h = await uad.getHighEntropyValues(["model", "platformVersion"]);
+      deviceHints = { model: h.model || "", platformVersion: h.platformVersion || "" };
+    }
+  } catch {
+    /* brauzer rad etdi — UA'dan aniqlanadi */
+  }
+})();
+
 const buildPayload = (currentPath, durationMs = 0) => ({
+  ...deviceHints,
   sessionId: getSessionId(),
   currentPath,
   durationMs,
   userAgent: navigator.userAgent || "",
-  platform: navigator.platform || "",
+  platform: navigator.userAgentData?.platform || navigator.platform || "",
   language: navigator.language || "",
   screen: `${window.screen?.width || 0}x${window.screen?.height || 0}`,
   timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
 });
 
-const sendVisitorPayload = (endpoint, payload) => {
+// "text/plain" — CORS preflight talab qilmaydigan tur. "application/json"
+// bilan sendBeacon boshqa domendagi serverga ishonchli yetib bormas edi.
+const send = (endpoint, payload) => {
   if (!API_URL) return;
-
   const url = `${API_URL}${endpoint}`;
   const body = JSON.stringify(payload);
 
-  if (navigator.sendBeacon) {
-    navigator.sendBeacon(url, new Blob([body], { type: "application/json" }));
-    return;
-  }
+  if (navigator.sendBeacon?.(url, new Blob([body], { type: "text/plain" }))) return;
 
   fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "text/plain" },
     body,
     keepalive: true,
   }).catch(() => {});
@@ -52,57 +80,57 @@ const sendVisitorPayload = (endpoint, payload) => {
 
 function VisitorTracker() {
   const location = useLocation();
+  const pathRef = useRef("/");
 
   useEffect(() => {
-    const currentPath = `${location.pathname}${location.search}`;
-    sessionStorage.setItem(PATH_KEY, currentPath);
+    pathRef.current = `${location.pathname}${location.search}`;
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    if (hasTrackedSession) return;
-    hasTrackedSession = true;
+    // Admin panelni statistikaga qo'shmaymiz
+    if (window.location.pathname.startsWith("/admin")) return;
 
-    const startedAt = Date.now();
-    sessionStorage.setItem(START_KEY, String(startedAt));
-    const currentPath =
-      sessionStorage.getItem(PATH_KEY) || window.location.pathname;
-
-    sendVisitorPayload("/api/visitor/track", buildPayload(currentPath, 0));
-
-    const flushSession = () => {
-      const savedStartedAt = Number(
-        sessionStorage.getItem(START_KEY) || startedAt,
+    if (!storage.get(TRACKED_KEY)) {
+      storage.set(TRACKED_KEY, "1");
+      // Model ma'lumoti tayyor bo'lishini kutamiz (odatda bir necha ms)
+      deviceHintsReady.then(() =>
+        send("/api/visitor/track", buildPayload(pathRef.current || window.location.pathname)),
       );
-      const durationMs = Math.max(0, Date.now() - savedStartedAt);
-      const lastPath = sessionStorage.getItem(PATH_KEY) || window.location.pathname;
+    }
 
-      sendVisitorPayload("/api/visitor/session", buildPayload(lastPath, durationMs));
+    // Faqat sahifa ko'rinib turgan vaqt hisoblanadi va har safar
+    // oxirgi yuborilgandan beri o'tgan vaqt (delta) yuboriladi.
+    // Avval umumiy vaqt har 15 soniyada qayta qo'shilib, statistika
+    // haddan tashqari oshib ketardi.
+    let lastFlush = Date.now();
+    let visible = document.visibilityState === "visible";
+
+    const flush = () => {
+      if (!visible) return;
+      const now = Date.now();
+      const delta = now - lastFlush;
+      lastFlush = now;
+      if (delta >= 1000) send("/api/visitor/session", buildPayload(pathRef.current, delta));
     };
 
-    const handleVisibilityChange = () => {
+    const handleVisibility = () => {
       if (document.visibilityState === "hidden") {
-        flushSession();
+        flush();
+        visible = false;
+      } else {
+        visible = true;
+        lastFlush = Date.now();
       }
     };
 
-    const handlePageHide = () => {
-      flushSession();
-    };
-
-    heartbeatId = window.setInterval(() => {
-      flushSession();
-    }, 15000);
-
-    window.addEventListener("pagehide", handlePageHide);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const intervalId = window.setInterval(flush, HEARTBEAT_MS);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", handleVisibility);
 
     return () => {
-      if (heartbeatId) {
-        window.clearInterval(heartbeatId);
-        heartbeatId = null;
-      }
-      window.removeEventListener("pagehide", handlePageHide);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.clearInterval(intervalId);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 

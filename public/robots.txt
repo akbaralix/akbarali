@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /admin
 
-Sitemap: https://profilimuz.web.app/sitemap.xml
+Sitemap: https://akbaralix.vercel.app/sitemap.xml

@@ -1,4 +1,5 @@
-import React, { useState, useMemo, useCallback } from "react";
+import { useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import { FaGithub, FaTelegram, FaGlobe } from "react-icons/fa";
 import { FiExternalLink } from "react-icons/fi";
 import { MdOutlineGridView } from "react-icons/md";
@@ -6,6 +7,7 @@ import { MdOutlineGridView } from "react-icons/md";
 import { CloseButton } from "../../components/Button";
 import SEO from "../../components/SEO";
 import ImageZoom from "../../components/ImageZoom";
+import { useModal } from "../../hooks/useModal";
 
 import taxiImg from "../../assets/taxi.jpg";
 import profilmImg from "../../assets/profilm.png";
@@ -35,7 +37,7 @@ const PROJECTS_DATA = [
     projectUrl: "https://profilimuz.web.app",
     projectGithubUrl: "https://github.com/akbaralix/profilm",
     type: "Frontend Veb Ilova",
-    desc: "Linklaringizni bir sahifada boshqarish uchun mo'ljallangan web sayt. Instagram, Telegram, X, YouTube va boshqa ijtiomiy tarmoqlardagi sahifalaringiz havolasini bitta joyga jamlaydi hamda tashriflar va bosishlar statistikasini ko'rsatadi.",
+    desc: "Linklaringizni bir sahifada boshqarish uchun mo'ljallangan web sayt. Instagram, Telegram, X, YouTube va boshqa ijtimoiy tarmoqlardagi sahifalaringiz havolasini bitta joyga jamlaydi hamda tashriflar va bosishlar statistikasini ko'rsatadi.",
     emoji: "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.webp",
     emojiAlt: "🏆",
     tech: ["React", "Vite", "JavaScript", "HTML5", "MongoDB"],
@@ -93,13 +95,11 @@ function Projects() {
     return PROJECTS_DATA.filter((project) => project.type === activeFilter);
   }, [activeFilter]);
 
-  // 🔗 Havolaga o'tish uchun xavfsiz funksiya
-  const handleOpenLink = useCallback((url) => {
-    if (url) window.open(url, "_blank", "noopener,noreferrer");
-  }, []);
+  const closeDetail = () => setDetailedProject(null);
+  useModal(Boolean(detailedProject), closeDetail);
 
   return (
-    <div className="projects-container">
+    <div className="projects-container page-enter">
       <SEO
         title="Mening Loyihalarim"
         description="Tursunboyev Akbarali - Fullstack loyihalari, telegram botlar va web-ilovalari ro'yxati. G'oyadan boshlab to toza kod va tayyor deploymentgacha."
@@ -107,26 +107,29 @@ function Projects() {
       />
 
       {/* 🚀 Header Sektor */}
-      <header className="projects-header">
-        <h1 className="projects-main-title">Mening Loyihalarim</h1>
-        <p className="projects-subtitle">
+      <header className="page-header">
+        <span className="page-eyebrow">Portfolio</span>
+        <h1 className="page-title">
+          Mening <span className="accent">Loyihalarim</span>
+        </h1>
+        <p className="page-subtitle">
           G'oyadan boshlab to toza kod va tayyor deploymentgacha bo'lgan raqamli
           ijod namunalarim.
         </p>
       </header>
 
       {/* 🔍 Filter Tugmalari */}
-      <div className="projects-sord-grid">
+      <div className="projects-filter" role="group" aria-label="Loyiha turi bo'yicha saralash">
         {FILTER_OPTIONS.map((filter) => (
-          <div className="projects-sord" key={filter.id}>
-            <button
-              onClick={() => setActiveFilter(filter.name)}
-              className={activeFilter === filter.name ? "active-sort-btn" : ""}
-              type="button"
-            >
-              {filter.icon} <span>{filter.displayName}</span>
-            </button>
-          </div>
+          <button
+            key={filter.id}
+            onClick={() => setActiveFilter(filter.name)}
+            className={activeFilter === filter.name ? "active" : ""}
+            aria-pressed={activeFilter === filter.name}
+            type="button"
+          >
+            {filter.icon} <span>{filter.displayName}</span>
+          </button>
         ))}
       </div>
 
@@ -135,18 +138,14 @@ function Projects() {
         {filteredProjects.length > 0 ? (
           filteredProjects.map((project) => (
             <article className="project-card" key={project.id}>
-              <div
+              <button
+                type="button"
                 className="project-img"
                 onClick={() => setZoomedProject(project)}
-                role="button"
-                tabIndex={0}
+                aria-label={`${project.title} rasmini kattalashtirish`}
               >
-                <img
-                  src={project.img}
-                  alt={project.title}
-                  style={{ cursor: "zoom-in" }}
-                />
-              </div>
+                <img src={project.img} alt={project.title} loading="lazy" />
+              </button>
 
               <div className="project-card-top">
                 <picture className="project-tg-emoji">
@@ -160,44 +159,48 @@ function Projects() {
               </div>
 
               <div className="project-card-body">
+                <h3 className="project-title-text">{project.title}</h3>
+                <p className="project-desc-text">{project.desc}</p>
                 <button
-                  className="project-title-btn"
+                  className="project-more-btn"
                   onClick={() => setDetailedProject(project)}
                   type="button"
                 >
-                  <h3 className="project-title-text">{project.title}</h3>
+                  Batafsil o'qish →
                 </button>
               </div>
 
               <div className="project-tech-tags">
-                {project.tech.map((techName, index) => (
-                  <span className="tech-tag" key={index}>
+                {project.tech.map((techName) => (
+                  <span className="tech-tag" key={techName}>
                     {techName}
                   </span>
                 ))}
               </div>
 
               <div className="projects-btn">
-                <button
-                  onClick={() => handleOpenLink(project.projectUrl)}
-                  className="project-btn"
-                  type="button"
+                <a
+                  href={project.projectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary project-btn"
                 >
                   <FiExternalLink /> Loyihani ko'rish
-                </button>
-                <button
-                  onClick={() => handleOpenLink(project.projectGithubUrl)}
+                </a>
+                <a
+                  href={project.projectGithubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="project-btn-github"
-                  type="button"
-                  aria-label="GitHub repozitoriyasini ochish"
+                  aria-label={`${project.title} — GitHub repozitoriyasi`}
                 >
                   <FaGithub />
-                </button>
+                </a>
               </div>
             </article>
           ))
         ) : (
-          <div className="no-projects-box">
+          <div className="state-box no-projects-box">
             <picture className="no-projects-emoji">
               <source
                 srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f50d/512.webp"
@@ -226,39 +229,59 @@ function Projects() {
       />
 
       {/* 📜 Batafsil Ma'lumot Modali */}
-      {detailedProject && (
-        <div
-          className="project-detail-overlay"
-          onClick={() => setDetailedProject(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <CloseButton
-            className="close-detail-outside-btn"
-            onClick={() => setDetailedProject(null)}
-          />
+      {detailedProject &&
+        createPortal(
           <div
-            className="project-detail-modal"
-            onClick={(e) => e.stopPropagation()}
+            className="project-detail-overlay"
+            onClick={closeDetail}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-detail-title"
           >
-            <img
-              src={detailedProject.img}
-              alt={detailedProject.title}
-              className="detail-img"
-            />
-            <h2>{detailedProject.title}</h2>
-            <span className="detail-type">{detailedProject.type}</span>
-            <p className="detail-desc">{detailedProject.desc}</p>
-            <div className="detail-tech">
-              {detailedProject.tech.map((techItem, index) => (
-                <span key={index} className="tech-tag">
-                  {techItem}
-                </span>
-              ))}
+            <CloseButton className="close-detail-outside-btn" onClick={closeDetail} />
+            <div
+              className="project-detail-modal"
+              onClick={(e) => e.stopPropagation()}
+              data-lenis-prevent
+            >
+              <img
+                src={detailedProject.img}
+                alt={detailedProject.title}
+                className="detail-img"
+              />
+              <span className="project-type detail-type">{detailedProject.type}</span>
+              <h2 id="project-detail-title">{detailedProject.title}</h2>
+              <p className="detail-desc">{detailedProject.desc}</p>
+              <div className="detail-tech">
+                {detailedProject.tech.map((techItem) => (
+                  <span key={techItem} className="tech-tag">
+                    {techItem}
+                  </span>
+                ))}
+              </div>
+              <div className="projects-btn">
+                <a
+                  href={detailedProject.projectUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn btn-primary project-btn"
+                >
+                  <FiExternalLink /> Loyihani ko'rish
+                </a>
+                <a
+                  href={detailedProject.projectGithubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="project-btn-github"
+                  aria-label="GitHub repozitoriyasi"
+                >
+                  <FaGithub />
+                </a>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

@@ -1,128 +1,135 @@
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { usePostDetail } from "./usePosts.js"; // Serverdan ma'lumotni yuklovchi hook
 import { IoArrowBackOutline } from "react-icons/io5";
-import { FaRegClock, FaEye } from "react-icons/fa";
+import { FaRegClock, FaEye, FaBookOpen } from "react-icons/fa";
+import { usePostDetail } from "./usePosts.js";
+import { formatDate, readingTime } from "./format";
 import SEO from "../../components/SEO";
 import ImageZoom from "../../components/ImageZoom";
+import { API_URL } from "../../data/site";
 
 import "react-quill-new/dist/quill.bubble.css";
 import "./blog.css";
 
+const viewedKey = (id) => `viewed_${id}`;
+
 function BlogPostDetail() {
   const { slug } = useParams();
+  const navigate = useNavigate();
   const [isZoomed, setIsZoomed] = useState(false);
+  const [extraView, setExtraView] = useState(0);
   const { post, isLoading, error } = usePostDetail(slug);
 
-  const navigate = useNavigate();
-  const api = import.meta.env.VITE_API_URL;
   useEffect(() => {
-    // 1. Agar post hali yuklanmagan bo'lsa, funksiyani bajarishni to'xtatamiz (Xavfsiz usul)
     if (!post?._id) return;
 
-    // 2. Agar foydalanuvchi bu postni hali KO'RMAGAN bo'lsa (shart oldiga ! qo'yildi)
-    if (!document.cookie.includes(`viewed_${post._id}`)) {
-      // Backendga ko'rishlar sonini oshirish uchun so'rov jo'natamiz
-      fetch(`${api}/api/post/view/${post._id}`, { method: "POST" }).catch(
-        (err) => console.error("Views error:", err),
-      ); // Xatolikni ushlash
-
-      // Brauzerga ushbu post ko'rilganligi haqida cookie yozamiz (24 soatga)
-      document.cookie = `viewed_${post._id}=true; max-age=86400; path=/`;
+    let alreadyViewed = false;
+    try {
+      const ts = Number(localStorage.getItem(viewedKey(post._id)));
+      alreadyViewed = ts && Date.now() - ts < 86_400_000;
+    } catch {
+      /* storage yo'q */
     }
-  }, [post?._id, api]); // Bu yerga ham post?._id o'rnatildi
+    if (alreadyViewed) return;
+
+    fetch(`${API_URL}/api/post/view/${post._id}`, { method: "POST" })
+      .then((res) => {
+        if (res.ok) setExtraView(1);
+      })
+      .catch(() => {});
+
+    try {
+      localStorage.setItem(viewedKey(post._id), String(Date.now()));
+    } catch {
+      /* storage yo'q */
+    }
+  }, [post?._id]);
+
   if (isLoading) {
     return (
-      <div
-        style={{ padding: "100px 20px", color: "#fff", textAlign: "center" }}
-      >
-        <div className="loading-spinner"></div>
-        <p style={{ marginTop: "15px", opacity: 0.7 }}>
-          Ma'lumot yuklanmoqda... 🔄
-        </p>
+      <div className="state-box" style={{ minHeight: "50vh", justifyContent: "center" }}>
+        <div className="spinner" />
+        <p>Maqola yuklanmoqda...</p>
       </div>
     );
   }
 
-  // 2. Xatolik yoki Maqola umuman topilmagan holat
   if (error || !post) {
     return (
-      <div
-        style={{ padding: "100px 20px", color: "#fff", textAlign: "center" }}
-      >
-        <h2 style={{ fontWeight: "400", marginBottom: "10px" }}>
-          Maqola topilmadi! ❌
-        </h2>
-        <Link
-          to="/blog"
-          style={{
-            color: "#007bff",
-            textDecoration: "none",
-            fontSize: "0.95rem",
-            borderBottom: "1px dashed #007bff",
-            paddingBottom: "2px",
-          }}
-        >
+      <div className="state-box page-enter" style={{ minHeight: "50vh", justifyContent: "center" }}>
+        <SEO title="Maqola topilmadi" noindex />
+        <h3>Maqola topilmadi</h3>
+        <p>Bu maqola o'chirilgan yoki manzil noto'g'ri bo'lishi mumkin.</p>
+        <Link to="/blog" className="btn btn-ghost" style={{ marginTop: 12 }}>
           Blog sahifasiga qaytish
         </Link>
       </div>
     );
   }
 
-  const cleanDesc = post.matn
-    ? post.matn.replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").substring(0, 150) + "..."
-    : "";
+  const plain = (post.matn || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ");
+  const cleanDesc = plain.replace(/\s+/g, " ").trim().slice(0, 155) || undefined;
+  const hasContent =
+    Boolean(plain.trim()) || /<(img|iframe)\b/i.test(post.matn || "");
 
   return (
-    <div className="blog-post">
-      <SEO
-        title={post.sarlavha}
-        description={cleanDesc}
-        image={post.rasm}
-        type="article"
-      />
+    <article className="blog-post page-enter">
+      <SEO title={post.sarlavha} description={cleanDesc} image={post.rasm} type="article" />
+
       <button
-        className="back-btn"
-        onClick={() => navigate("/blog")}
-        title="Blogga qaytish"
+        type="button"
+        className="icon-btn back-btn"
+        onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/blog"))}
+        aria-label="Orqaga qaytish"
       >
         <IoArrowBackOutline />
       </button>
-      <div className="blog-post-header">
-        <h2>{post.sarlavha}</h2>
-        <div className="post-meta">
-          <p>
-            <FaEye />
-            {post.korildi}
-          </p>
 
-          <p className="post-date">
-            <FaRegClock />
-            {new Date(post.data).toLocaleDateString("uz-UZ", {})}
-          </p>
+      <header className="blog-post-header">
+        <h1>{post.sarlavha}</h1>
+        <div className="post-meta">
+          <span>
+            <FaRegClock aria-hidden="true" /> {formatDate(post.data)}
+          </span>
+          {hasContent && (
+            <span>
+              <FaBookOpen aria-hidden="true" /> {readingTime(post.matn)} daqiqa o'qish
+            </span>
+          )}
+          <span>
+            <FaEye aria-hidden="true" /> {(post.korildi || 0) + extraView}
+          </span>
         </div>
-      </div>
-      <div className="post-img" onClick={() => setIsZoomed(true)}>
-        <img
-          src={post.rasm}
-          alt={post.sarlavha}
-          style={{ cursor: "zoom-in" }}
-        />
-      </div>
-      <div className="post-content ql-editor">
+      </header>
+
+      {/* Rasm ixtiyoriy — bo'lmasa blok umuman ko'rsatilmaydi */}
+      {post.rasm && (
+        <>
+          <button
+            type="button"
+            className="post-img"
+            onClick={() => setIsZoomed(true)}
+            aria-label="Rasmni kattalashtirish"
+          >
+            <img src={post.rasm} alt={post.sarlavha} />
+          </button>
+          <ImageZoom
+            src={post.rasm}
+            alt={post.sarlavha}
+            isOpen={isZoomed}
+            onClose={() => setIsZoomed(false)}
+          />
+        </>
+      )}
+
+      {/* Matn ixtiyoriy; serverda sanitize-html orqali tozalangan */}
+      {hasContent && (
         <div
-          dangerouslySetInnerHTML={{
-            __html: post.matn ? post.matn.replace(/&nbsp;/g, " ") : "",
-          }}
+          className="post-content ql-editor"
+          dangerouslySetInnerHTML={{ __html: post.matn.replace(/&nbsp;/g, " ") }}
         />
-      </div>
-      <ImageZoom
-        src={post.rasm}
-        alt={post.sarlavha}
-        isOpen={isZoomed}
-        onClose={() => setIsZoomed(false)}
-      />
-    </div>
+      )}
+    </article>
   );
 }
 

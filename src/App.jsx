@@ -1,41 +1,39 @@
+import { useEffect } from "react";
+import Lenis from "lenis";
 import AppRoutes from "./routes";
 import Navbar from "./pages/navbar/navbar";
-import ScrolToTop from "./components/ScrolToTop";
+import Footer from "./components/Footer";
+import ScrollToTop from "./components/ScrollToTop";
 import GlobalPlayer from "./components/GlobalPlayer";
 import VisitorTracker from "./components/VisitorTracker";
-import Lenis from "lenis";
 import "./App.css";
-import { useEffect } from "react";
 
-function Home() {
+function App() {
   useEffect(() => {
-    const lenis = new Lenis();
-    let frameId = 0;
+    // Harakatni kamaytirishni so'ragan foydalanuvchilar uchun smooth-scroll o'chiriladi
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    function raf(time) {
-      lenis.raf(time);
-      frameId = requestAnimationFrame(raf);
-    }
-
-    frameId = requestAnimationFrame(raf);
+    const lenis = new Lenis({ autoRaf: true });
+    window.__lenis = lenis;
 
     return () => {
-      cancelAnimationFrame(frameId);
-      if (typeof lenis.destroy === "function") {
-        lenis.destroy();
-      }
+      lenis.destroy();
+      delete window.__lenis;
     };
   }, []);
 
   return (
-    <div className="App">
+    <div className="app-shell">
       <VisitorTracker />
-      <ScrolToTop />
+      <ScrollToTop />
       <Navbar />
-      <AppRoutes />
+      <main className="App">
+        <AppRoutes />
+      </main>
+      <Footer />
       <GlobalPlayer />
     </div>
   );
 }
 
-export default Home;
+export default App;

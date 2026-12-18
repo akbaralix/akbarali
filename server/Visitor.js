@@ -14,6 +14,10 @@ const visitorSchema = new mongoose.Schema(
     browser: { type: String, default: "" },
     os: { type: String, default: "" },
     deviceType: { type: String, default: "" },
+    deviceModel: { type: String, default: "" }, // masalan: M2003J15SC, SM-A525F, iPhone
+    deviceBrand: { type: String, default: "" }, // masalan: Xiaomi, Samsung, Apple
+    deviceName: { type: String, default: "" }, // masalan: Redmi Note 9 (ma'lum bo'lsa)
+    osVersion: { type: String, default: "" },
     platform: { type: String, default: "" },
     language: { type: String, default: "" },
     screen: { type: String, default: "" },

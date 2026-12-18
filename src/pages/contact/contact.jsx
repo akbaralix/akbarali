@@ -1,173 +1,144 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { CloseButton } from "../../components/Button";
 import SEO from "../../components/SEO";
-
+import { useModal } from "../../hooks/useModal";
+import { API_URL, SOCIALS } from "../../data/site";
 import "./contact.css";
 
-function Contact() {
-  const [contactMsg, setContactMsg] = useState(false);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    message: "",
-  });
+const emoji = (code) => `https://fonts.gstatic.com/s/e/notoemoji/latest/${code}/512`;
 
-  const botToken = import.meta.env.VITE_BOT_TOKEN;
+function AnimatedEmoji({ code, alt = "", size, className }) {
+  return (
+    <picture className={className}>
+      <source srcSet={`${emoji(code)}.webp`} type="image/webp" />
+      <img src={`${emoji(code)}.gif`} alt={alt} width={size} height={size} />
+    </picture>
+  );
+}
+
+function SuccessModal({ onClose }) {
+  useModal(true, onClose);
+
+  return createPortal(
+    <div
+      className="contact-message-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="contact-success-title"
+    >
+      <div className="contact-message" onClick={(e) => e.stopPropagation()}>
+        <CloseButton className="contact-message-close-btn" onClick={onClose} />
+        <AnimatedEmoji code="1f680" className="success-tg-emoji" />
+        <h2 id="contact-success-title">Xabaringiz yuborildi!</h2>
+        <p>
+          So'rovingiz qabul qilindi! Agar masalangiz shoshilinch bo'lsa,{" "}
+          <a href={SOCIALS.telegram.url} target="_blank" rel="noopener noreferrer">
+            Telegram orqali
+          </a>{" "}
+          to'g'ridan-to'g'ri yozishingiz ham mumkin — u yerda doim onlaynman. 📡
+        </p>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+const INITIAL_FORM = { name: "", email: "", message: "" };
+
+function Contact() {
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [status, setStatus] = useState("idle"); // idle | sending | success | error
+  const [errorMsg, setErrorMsg] = useState("");
+
+  const handleChange = (e) =>
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const xabar = `📩 Yangi xabar!
-👤 Ism: ${formData.name}
-✉️ Email: ${formData.email}
-💬 Xabar: ${formData.message}
-  `;
+    if (status === "sending") return;
+
+    setStatus("sending");
+    setErrorMsg("");
 
     try {
-      const response = await fetch(
-        `https://api.telegram.org/bot${botToken}/sendMessage`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: "907402803",
-            text: xabar,
-            parse_mode: "HTML",
-          }),
-        },
+      const response = await fetch(`${API_URL}/api/contact`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || "Xabarni yuborib bo'lmadi.");
+      }
+
+      setStatus("success");
+      setFormData(INITIAL_FORM);
+    } catch (err) {
+      setStatus("error");
+      setErrorMsg(
+        err instanceof TypeError
+          ? "Server bilan bog'lanib bo'lmadi. Internet aloqasini tekshiring."
+          : err.message,
       );
-    } catch (error) {
-      console.error("Xabar yuborishda xatolik yuz berdi:", error);
     }
-
-    setContactMsg(true);
-
-    setFormData({ name: "", email: "", message: "" });
   };
 
-  const ContactSendMsg = () => {
-    return (
-      <div className="contact-message-overlay">
-        <CloseButton
-          className="close-btn contact-message-close-btn"
-          onClick={() => setContactMsg(false)}
-        />
-        <div className="contact-message">
-          <picture className="success-tg-emoji">
-            <source
-              srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.webp"
-              type="image/webp"
-            />
-            <img
-              src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.gif"
-              alt=""
-            />
-          </picture>
-          <h2>Xabaringiz Yuborildi!</h2>
-          <p>
-            So'rovingiz qabul qilindi! Agar masalangiz juda shoshilinch bo'lsa,{" "}
-            <a
-              href="https://t.me/akbaral1"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Telegram orqali
-            </a>{" "}
-            to'g'ridan-to'g'ri yozishingiz ham mumkin — u yerda doim onlaynman.
-            📡
-          </p>
-        </div>
-      </div>
-    );
-  };
+  const sending = status === "sending";
 
   return (
-    <div className="contact-container">
+    <div className="contact-container page-enter">
       <SEO
         title="Aloqa"
         description="Tursunboyev Akbarali bilan bog'lanish. Savollar, loyihalar va hamkorlik takliflari bo'yicha bu yerda xabar qoldirishingiz mumkin."
         keywords="Tursunboyev Akbarali aloqa, Akbarali bilan bog'lanish, dasturchi kontakt, hamkorlik"
       />
-      {contactMsg && <ContactSendMsg />}
+      {status === "success" && <SuccessModal onClose={() => setStatus("idle")} />}
 
-      <div className="contact-header">
-        <h1 className="contact-main-title">
-          Men bilan aloqa
-          <picture className="contact-tg-emoji">
-            <source
-              srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f4a1/512.webp"
-              type="image/webp"
-            />
-            <img
-              src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f4a1/512.gif"
-              alt="📩"
-              width="45"
-              height="45"
-            />
-          </picture>
+      <header className="page-header">
+        <span className="page-eyebrow">Aloqa</span>
+        <h1 className="page-title contact-main-title">
+          Men bilan <span className="accent">bog'laning</span>
+          <AnimatedEmoji code="1f4a1" className="contact-tg-emoji" size="45" />
         </h1>
-        <p className="contact-subtitle">
+        <p className="page-subtitle">
           Yangi loyihalar, takliflar yoki shunchaki dasturlash haqida
           suhbatlashish uchun xabar qoldiring.
         </p>
-      </div>
+      </header>
 
       <div className="contact-grid">
         <div className="contact-info">
           <a
-            href="https://t.me/akbaral1"
+            href={SOCIALS.telegram.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="contact-card tg-card"
+            className="contact-card"
           >
-            <picture className="card-emoji">
-              <source
-                srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.webp"
-                type="image/webp"
-              />
-              <img
-                src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.gif"
-                alt="📩"
-              />
-            </picture>
+            <AnimatedEmoji code="1f680" className="card-emoji" />
             <div className="card-text">
               <h4>Telegram</h4>
-              <p>@akbaral1</p>
+              <p>{SOCIALS.telegram.handle}</p>
               <span>Tezkor aloqa va g'oyalar suhbati ⚡</span>
             </div>
           </a>
           <a
-            href="https://github.com/akbaralix"
+            href={SOCIALS.github.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="contact-card gh-card"
+            className="contact-card"
           >
-            <picture className="card-emoji">
-              <source
-                srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f4bb/512.webp"
-                type="image/webp"
-              />
-              <img
-                src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f4bb/512.gif"
-                alt="💻"
-              />
-            </picture>
+            <AnimatedEmoji code="1f4bb" className="card-emoji" />
             <div className="card-text">
               <h4>GitHub</h4>
-              <p>github.com/akbaralix</p>
+              <p>{SOCIALS.github.handle}</p>
               <span>Yozgan kodlarim va ochiq manbalar 🚀</span>
             </div>
           </a>
-          <div className="contact-card loc-card">
-            <picture className="card-emoji">
-              <source
-                srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/2728/512.webp"
-                type="image/webp"
-              />
-              <img
-                src="https://fonts.gstatic.com/s/e/notoemoji/latest/2728/512.gif"
-                alt="📍"
-              />
-            </picture>
+          <div className="contact-card">
+            <AnimatedEmoji code="2728" className="card-emoji" />
             <div className="card-text">
               <h4>Joylashuv</h4>
               <p>O'zbekiston, Andijon</p>
@@ -179,59 +150,66 @@ function Contact() {
         <div className="contact-form-wrapper">
           <form onSubmit={handleSubmit} className="contact-form">
             <div className="form-group">
-              <label>Ismingiz</label>
+              <label htmlFor="contact-name">Ismingiz</label>
               <input
+                id="contact-name"
+                name="name"
                 type="text"
                 required
+                maxLength={100}
+                autoComplete="name"
                 value={formData.name}
-                onChange={(e) =>
-                  setFormData({ ...formData, name: e.target.value })
-                }
+                onChange={handleChange}
                 placeholder="Ismingiz"
               />
             </div>
 
             <div className="form-group">
-              <label>Email manzilingiz</label>
+              <label htmlFor="contact-email">Email manzilingiz</label>
               <input
-                type="type"
+                id="contact-email"
+                name="email"
                 type="email"
                 required
+                maxLength={150}
+                autoComplete="email"
                 value={formData.email}
-                onChange={(e) =>
-                  setFormData({ ...formData, email: e.target.value })
-                }
+                onChange={handleChange}
                 placeholder="example@gmail.com"
               />
             </div>
 
             <div className="form-group">
-              <label>Xabaringiz</label>
+              <label htmlFor="contact-message">Xabaringiz</label>
               <textarea
+                id="contact-message"
+                name="message"
                 rows="5"
                 required
+                maxLength={3000}
                 value={formData.message}
-                onChange={(e) =>
-                  setFormData({ ...formData, message: e.target.value })
-                }
+                onChange={handleChange}
                 placeholder="Loyiha haqida batafsil yozishingiz mumkin..."
-              ></textarea>
+              />
             </div>
 
-            <button type="submit" className="contact-submit-btn">
-              Xabarni Yuborish
-              <picture className="btn-emoji">
-                <source
-                  srcSet="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.webp"
-                  type="image/webp"
-                />
-                <img
-                  src="https://fonts.gstatic.com/s/e/notoemoji/latest/1f680/512.gif"
-                  alt="🚀"
-                  width="20"
-                  height="20"
-                />
-              </picture>
+            {status === "error" && (
+              <p className="form-error" role="alert">
+                {errorMsg}
+              </p>
+            )}
+
+            <button type="submit" className="btn btn-primary contact-submit-btn" disabled={sending}>
+              {sending ? (
+                <>
+                  <span className="btn-spinner" aria-hidden="true" /> Yuborilmoqda...
+                </>
+              ) : (
+                <>
+                  Xabarni yuborish
+                  <AnimatedEmoji code="1f680" className="btn-emoji" size="20" />
+                </>
+              )}
             </button>
           </form>
         </div>

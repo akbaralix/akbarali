@@ -1,13 +1,11 @@
-import React from "react";
-import { useLocation } from "react-router-dom"; // 1. useLocation-ni import qilamiz
-import { useAudio } from "../components/AudioContext";
+import { useLocation } from "react-router-dom";
 import { FaXmark } from "react-icons/fa6";
 import { IoPlay, IoPause } from "react-icons/io5";
-
+import { useAudio } from "./audioStore";
 import "./GlobalPlayer.css";
 
 const GlobalPlayer = () => {
-  const location = useLocation(); // 2. Hozirgi sahifa manzilini olamiz
+  const location = useLocation();
   const {
     isPlaying,
     progress,
@@ -18,33 +16,45 @@ const GlobalPlayer = () => {
     handleProgressChange,
   } = useAudio();
 
-  // 3. Agar foydalanuvchi "/about" sahifasida bo'lsa yoki trek yoqilmagan bo'lsa, GlobalPlayer-ni ko'rsatmaymiz
-  if (location.pathname === "/haqimda" || !currentTrack) {
-    return null;
-  }
+  // "Men haqimda" sahifasida o'z pleyeri bor, shuning uchun bu yerda ko'rsatilmaydi
+  if (location.pathname === "/haqimda" || !currentTrack) return null;
 
   return (
-    <div className={`global-player-bar ${currentTrack ? "active" : ""}`}>
+    <div className="gp-bar" role="region" aria-label="Musiqa pleyeri">
       <button
-        className="play-btn"
+        type="button"
+        className="gp-play"
         onClick={() => playTrack(currentTrack, trackTitle)}
+        aria-label={isPlaying ? "Pauza" : "Ijro etish"}
       >
         {isPlaying ? <IoPause /> : <IoPlay />}
       </button>
 
-      <div className="track-details">
-        <span className="track-name">{trackTitle}</span>
+      <div className="gp-details">
+        <span className="gp-title">
+          {isPlaying && (
+            <span className="gp-eq" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
+          )}
+          {trackTitle}
+        </span>
         <input
           type="range"
-          className="progress-bar"
+          className="gp-progress"
           min="0"
           max="100"
+          step="0.1"
           value={progress}
+          aria-label="Ijro joyi"
           onChange={(e) => handleProgressChange(e.target.value)}
           style={{ "--progress": `${progress}%` }}
         />
       </div>
-      <button onClick={stopTrack} className="close-music">
+
+      <button type="button" onClick={stopTrack} className="gp-close" aria-label="Pleyerni yopish">
         <FaXmark />
       </button>
     </div>

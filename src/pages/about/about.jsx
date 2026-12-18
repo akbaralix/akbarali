@@ -1,7 +1,7 @@
 import SEO from "../../components/SEO";
 import sound from "../../assets/ZAYLO - MONTAGEM URANIUM (SLOWED).mp3";
 import trackCover from "../../assets/image.png";
-import { useAudio } from "../../components/AudioContext";
+import { useAudio } from "../../components/audioStore";
 import "./about.css";
 
 function About() {
@@ -27,20 +27,25 @@ function About() {
     },
     {
       year: "2026",
-      title: "Sunoiy Intelekt Sohasiga Kirish",
-      desc: "Hozirda men suniy intelekt (AI) yaratishni o'rganish uchun o'zim mustaqil harakat qilib izlanmoqdaman.",
+      title: "Sun'iy Intellekt Sohasiga Kirish",
+      desc: "Hozirda men sun'iy intellekt (AI) yaratishni o'rganish uchun o'zim mustaqil harakat qilib izlanmoqdaman.",
     },
   ];
 
   return (
-    <div className="about-container">
+    <div className="about-container page-enter">
       <SEO
         title="Men Haqimda"
         description="Men Akbarali — Muammolarga Raqamli Yechim Topuvchi Muhandis. Mening dasturlashdagi yo'lim, prinsiplarim va erishgan yutuqlarim haqida bu yerda bilib oling."
         keywords="Tursunboyev Akbarali haqida, Akbarali, tarjimai hol, prinsiplar, tajriba"
       />
       <div className="about-hero">
-        <h1 className="about-title">Men Haqimda</h1>
+        <header className="page-header">
+          <span className="page-eyebrow">Tanishuv</span>
+          <h1 className="page-title">
+            Men <span className="accent">Haqimda</span>
+          </h1>
+        </header>
         <div className="about-grid">
           <div className="about-bio">
             <div className="about-bio-flx">
@@ -48,6 +53,8 @@ function About() {
               <img
                 src="https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/4-2.thumb128.png"
                 alt=""
+                width="50"
+                height="50"
               />
             </div>
 
@@ -59,9 +66,11 @@ function About() {
               ustida ishlab, o‘z bilim va tajribamni bosqichma-bosqich
               rivojlantirib kelmoqdaman.
               <img
+                className="inline-sticker"
                 src="https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/10-2.thumb128.png"
                 alt=""
-              />
+                loading="lazy"
+                />
             </p>
             <p>
               Ko‘pchilik dasturlashni asosan pul topish yoki yaxshi ishga kirish
@@ -70,9 +79,11 @@ function About() {
               ayniqsa O‘zbekiston foydalanuvchilari uchun foydali va qiziqarli
               mahsulot ishlab chiqishni orzu qilaman.
               <img
+                className="inline-sticker"
                 src="https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/39-1.thumb128.png"
                 alt=""
-              />
+                loading="lazy"
+                />
             </p>
 
             <p>
@@ -83,9 +94,11 @@ function About() {
               juda katta mas’uliyat ekanini tushundim. Shunga qaramay, bu fikr
               meni to‘xtatmadi.
               <img
-                src="	https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/19-2.thumb128.png"
+                className="inline-sticker"
+                src="https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/19-2.thumb128.png"
                 alt=""
-              />
+                loading="lazy"
+                />
             </p>
             <p>
               Hozircha aniq bir startap g‘oyam yo‘q. Lekin kelajakda o‘zimga
@@ -93,9 +106,11 @@ function About() {
               loyiha yaratishni maqsad qilganman. Hozir esa buning uchun kerak
               bo‘ladigan bilim va tajribani yig‘ish bilan bandman.
               <img
-                src="	https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/27-2.thumb128.png"
+                className="inline-sticker"
+                src="https://cdn2.cdnstep.com/YpBVNOUlV38UevDn3xU7/27-2.thumb128.png"
                 alt=""
-              />
+                loading="lazy"
+                />
             </p>
           </div>
 
@@ -119,7 +134,8 @@ function About() {
                 <button
                   className={`sound-play-btn ${isThisPlaying ? "playing" : ""}`}
                   onClick={() => playTrack(sound, "ZAYLO - MONTAGEM URANIUM")}
-                  aria-label="Play / Pause"
+                  aria-label={isThisPlaying ? "Pauza" : "Ijro etish"}
+                  type="button"
                 >
                   {isThisPlaying ? (
                     /* Pause Icon */
@@ -156,6 +172,9 @@ function About() {
                     className="sound-progress-input"
                     min="0"
                     max="100"
+                    step="0.1"
+                    aria-label="Ijro joyi"
+                    disabled={!isThisTrack}
                     value={isThisTrack ? progress : 0}
                     onChange={(e) => handleProgressChange(e.target.value)}
                     style={{ "--progress": `${isThisTrack ? progress : 0}%` }}
@@ -168,10 +187,15 @@ function About() {
       </div>
 
       <div className="about-timeline-section">
-        <h2 className="timeline-main-title">Mening Rivojlanish Yo'lim</h2>
+        <header className="page-header">
+          <span className="page-eyebrow">Yo'l xaritasi</span>
+          <h2 className="page-title">
+            Mening <span className="accent">Rivojlanish</span> Yo'lim
+          </h2>
+        </header>
         <div className="timeline-container">
-          {timelineData.map((item, index) => (
-            <div className="timeline-item" key={index}>
+          {timelineData.map((item) => (
+            <div className="timeline-item" key={item.year}>
               <div className="timeline-year">{item.year}</div>
               <div className="timeline-content">
                 <h4>{item.title}</h4>

@@ -1,76 +1,64 @@
-import { Link } from "react-router-dom";
 import { usePosts } from "./usePosts";
 import SEO from "../../components/SEO";
+import { BlogCard, BlogGridSkeleton } from "./BlogCard";
 import "./blog.css";
 
 function Blog() {
-  const { posts, isLoading, error } = usePosts();
+  const { posts, isLoading, error, refetch } = usePosts();
 
+  let content;
   if (isLoading) {
-    return (
-      <div className="blog-container">
-        <SEO
-          title="Blog"
-          description="Tursunboyev Akbarali - Dasturlash, sun'iy intellekt va veb-texnologiyalar haqidagi shaxsiy fikrlar va maqolalar blogi."
-          keywords="Tursunboyev Akbarali blogi, dasturlash maqolalari, python maqola, javascript uzbek, IT blog uzbek"
+    content = <BlogGridSkeleton />;
+  } else if (error) {
+    content = (
+      <div className="state-box">
+        <h3>Maqolalarni yuklab bo'lmadi</h3>
+        <p>Server bilan bog'lanishda muammo yuz berdi.</p>
+        <button type="button" className="btn btn-ghost" onClick={() => refetch()}>
+          Qayta urinish
+        </button>
+      </div>
+    );
+  } else if (!posts?.length) {
+    content = (
+      <div className="state-box">
+        <img
+          src="https://fonts.gstatic.com/s/e/notoemoji/latest/270d_fe0f/512.webp"
+          alt=""
+          width="64"
+          height="64"
         />
-        <div
-          className="skeleton skeleton-title"
-          style={{ marginBottom: "20px", width: "150px", height: "32px" }}
-        ></div>
-
-        <div className="blog-grid">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <div key={n} className="skeleton-card-wrapper">
-              <div
-                className="skeleton skeleton-text"
-                style={{ width: "80px", height: "16px", marginBottom: "10px" }}
-              ></div>
-
-              <div className="blog-card skeleton-card">
-                <div
-                  className="skeleton skeleton-text"
-                  style={{ width: "90%", height: "28px", marginBottom: "20px" }}
-                ></div>
-                <div className="skeleton skeleton-img"></div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <h3>Hozircha maqolalar yo'q</h3>
+        <p>Tez orada birinchi maqolalar shu yerda paydo bo'ladi.</p>
+      </div>
+    );
+  } else {
+    content = (
+      <div className="blog-grid">
+        {posts.map((post) => (
+          <BlogCard key={post._id} post={post} />
+        ))}
       </div>
     );
   }
 
-  // if (posts) return <div>Hozircha postlar yoq</div>;
-  if (error) return <div className="error-message">Xatolik yuz berdi...</div>;
-
   return (
-    <div className="blog-container">
+    <div className="blog-container page-enter">
       <SEO
         title="Blog"
         description="Tursunboyev Akbarali - Dasturlash, sun'iy intellekt va veb-texnologiyalar haqidagi shaxsiy fikrlar va maqolalar blogi."
         keywords="Tursunboyev Akbarali blogi, dasturlash maqolalari, python maqola, javascript uzbek, IT blog uzbek"
       />
-      <h2>Bu yerda men o'z haqimda yozaman</h2>
-      <div className="blog-grid">
-        {(posts || []).map((post) => (
-          <div key={post._id}>
-            <div className="post-date">
-              <p>{new Date(post.data).toLocaleDateString("uz-UZ", {})}</p>
-            </div>
-            <div className="blog-card">
-              <Link to={`/blog/${post.sluge}`}>
-                <div>
-                  <h2>{post.sarlavha}</h2>
-                </div>
-                <div className="blog-img">
-                  <img src={post.rasm} alt={post.sarlavha} />
-                </div>
-              </Link>
-            </div>
-          </div>
-        ))}
-      </div>
+      <header className="page-header">
+        <span className="page-eyebrow">Blog</span>
+        <h1 className="page-title">
+          Fikrlar va <span className="accent">maqolalar</span>
+        </h1>
+        <p className="page-subtitle">
+          Bu yerda o'zim, dasturlash va o'rganayotgan narsalarim haqida yozaman.
+        </p>
+      </header>
+      {content}
     </div>
   );
 }

@@ -1,0 +1,70 @@
+.social-list {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  list-style: none;
+}
+
+.social-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  box-shadow: var(--glass-shadow);
+  font-size: 1.45rem;
+  color: var(--text-muted);
+  transition:
+    transform 0.3s var(--ease-spring),
+    background 0.25s ease,
+    color 0.25s ease;
+}
+
+.social-btn:hover,
+.social-btn:focus-visible {
+  transform: translateY(-3px) scale(1.06);
+  background: #fff;
+}
+
+.social-telegram:hover,
+.social-telegram:focus-visible {
+  color: #229ed9;
+}
+.social-instagram:hover,
+.social-instagram:focus-visible {
+  color: #e1306c;
+}
+.social-github:hover,
+.social-github:focus-visible {
+  color: #111;
+}
+.social-linkedin:hover,
+.social-linkedin:focus-visible {
+  color: #0a66c2;
+}
+
+.social-tooltip {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  translate: -50% 0;
+  background: var(--primary-color);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 8px;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.9);
+  transition: all 0.25s ease;
+  pointer-events: none;
+}
+
+.social-btn:hover .social-tooltip,
+.social-btn:focus-visible .social-tooltip {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}

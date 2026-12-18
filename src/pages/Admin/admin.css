@@ -1,274 +1,937 @@
-.admin {
+/* Barcha stillar .admin-page / admin- prefiksi ostida — sayt qolgan
+   qismiga ta'sir qilmaydi. */
+
+/* ── Umumiy formalar ───────────────────────────────────── */
+.admin-page input,
+.admin-page textarea,
+.admin-page select {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: #fff;
+  font-size: 0.97rem;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
+
+.admin-page input::placeholder {
+  color: var(--text-dim);
+}
+
+.admin-page input:focus,
+.admin-page textarea:focus,
+.admin-page select:focus {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(75, 32, 250, 0.15);
+}
+
+.admin-page .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.admin-page .form-group label {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+.optional-hint,
+.field-hint {
+  color: var(--text-dim);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.field-hint {
+  align-self: flex-end;
+}
+
+.required-mark {
+  color: #ff6b6b;
+}
+
+.admin-error {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(255, 74, 74, 0.08);
+  border: 1px solid rgba(255, 74, 74, 0.25);
+  color: #ff8080;
+  font-size: 0.9rem;
+}
+
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+/* ── Login ─────────────────────────────────────────────── */
 .admin-login-wrapper {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
   width: 100%;
   max-width: 400px;
-  padding: 0 20px;
-  box-sizing: border-box;
+  margin: 4vh auto 0;
 }
+
 .ad-sticker {
-  width: 250px;
-  margin: 0 auto;
-  margin-bottom: 20px;
+  width: 130px;
+  margin: 0 auto 20px;
 }
+
 .ad-sticker img {
-  border-radius: 50px;
   width: 100%;
-  height: 100%;
+  height: auto;
 }
 
 .admin-login {
-  background: rgba(16, 16, 16, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: var(--glass-shadow);
-  padding: 30px 25px;
-  border-radius: 24px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-}
-
-.admin-login h3 {
-  margin: 0;
-  font-size: 1.3rem;
-  font-weight: 500;
+  gap: 14px;
+  padding: 32px 26px;
+  border-radius: 28px;
+  background: var(--surface-1);
+  box-shadow: var(--glass-shadow);
   text-align: center;
-  color: #ffffff;
 }
 
-.admin-login input {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 12px 15px;
-  border-radius: 12px;
-  color: #fff;
-  font-size: 1rem;
-  outline: none;
-  transition: border-color 0.3s;
-}
-
-.admin-login input:focus {
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.admin-login button {
-  background: #ffffff;
-  color: #101010;
-  border: none;
-  padding: 12px;
-  border-radius: 12px;
+.admin-login h1 {
+  font-size: 1.6rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: opacity 0.2s;
 }
 
-.admin-login button:hover {
-  opacity: 0.9;
+.admin-login-sub {
+  color: var(--text-muted);
+  font-size: 0.92rem;
+  margin-bottom: 6px;
 }
 
-.error-message {
-  color: #ff4a4a;
+/* ── Sarlavha ──────────────────────────────────────────── */
+.admin-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.admin-header h1 {
+  font-size: clamp(1.7rem, 4vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.admin-header p {
+  color: var(--text-muted);
+}
+
+.admin-logout {
+  padding: 10px 18px;
+  background: rgba(255, 74, 74, 0.1);
+  color: #ff6b6b;
+}
+
+.admin-logout:hover {
+  background: rgba(255, 74, 74, 0.2);
+}
+
+/* ── Statistika kartalari ──────────────────────────────── */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.admin-stat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: var(--surface-1);
+  box-shadow: var(--glass-shadow);
+}
+
+.admin-stat-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  font-size: 1.3rem;
+  color: var(--primary-light);
+  background: var(--primary-soft);
+}
+
+.admin-stat-label {
   font-size: 0.85rem;
-  margin: 0;
-  text-align: center;
+  color: var(--text-muted);
 }
 
-.admin-login h3 {
-  text-align: center;
+.admin-stat-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
-.admin-login input,
-button {
-  padding: 10px;
-  background-color: rgba(96, 96, 96, 0.36);
-  color: white;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  outline: none;
-  font-size: 17px;
-  font-family: "poppins", sans-serif;
+
+.admin-stat-hint {
+  font-size: 0.78rem;
+  color: #4ade80;
 }
-.admin-container {
-  background: rgba(25, 25, 25, 0.281);
-  padding: 20px;
-  border-radius: 10px;
-  max-width: 600px;
-  margin: 0 auto;
+
+/* ── Tablar ────────────────────────────────────────────── */
+.admin-tabs,
+.admin-segment {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--surface-1);
+  box-shadow: var(--glass-shadow);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.admin-container h3 {
+
+.admin-tabs {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 18px;
+}
+
+.admin-tabs button,
+.admin-segment button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.admin-tabs button:hover,
+.admin-segment button:hover {
+  color: #fff;
+  background: var(--surface-2);
+}
+
+.admin-tabs button.active,
+.admin-segment button.active {
+  color: #fff;
+  background: var(--primary-color);
+  box-shadow: 0 6px 18px -8px var(--primary-glow);
+}
+
+.admin-tabs em {
+  font-style: normal;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ── Panel ─────────────────────────────────────────────── */
+.admin-panel {
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--surface-1);
+  box-shadow: var(--glass-shadow);
+  min-height: 300px;
+}
+
+.admin-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
   margin-bottom: 20px;
-  text-align: center;
 }
 
+.admin-panel-head h2 {
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.admin-panel-head .btn {
+  padding: 10px 18px;
+  font-size: 0.93rem;
+}
+
+/* ── Maqolalar ro'yxati ────────────────────────────────── */
+.admin-post-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-post-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+  transition: background 0.2s ease;
+}
+
+.admin-post-row:hover {
+  background: var(--surface-2);
+}
+
+.admin-post-thumb {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 1.5rem;
+  color: var(--text-dim);
+  background: var(--surface-2);
+}
+
+.admin-post-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.admin-post-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-post-info h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.admin-post-info p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.admin-post-info p span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.admin-post-info code {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.admin-post-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.admin-post-actions .icon-btn {
+  width: 40px;
+  height: 40px;
+  font-size: 1.05rem;
+}
+
+.admin-delete {
+  color: #ff6b6b;
+}
+
+.admin-delete:hover {
+  background: #ff4a4a;
+  color: #fff;
+}
+
+/* ── Yangi maqola formasi ──────────────────────────────── */
 .admin-form {
   display: flex;
   flex-direction: column;
-  gap: 15px;
-}
-.admin-form input,
-textarea {
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  padding: 14px;
-  color: white;
-  font-size: 17px;
+  gap: 20px;
+  max-width: 820px;
 }
 
-.admin-form input::placeholder,
-textarea::placeholder {
-  font-size: 17px;
+.admin-image-preview {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 16px;
+  margin-top: 4px;
 }
 
-.admin-form input:focus,
-textarea:focus {
-  outline: 1px solid var(--primary-color);
-}
-/* 📌 REACT QUILL PLACEHOLDER RANGINI OQARTIRISH */
-.editor-group .ql-container .ql-blank::before {
-  color: rgba(
-    255,
-    255,
-    255,
-    0.6
-  ) !important; /* To'liq oq emas, sal xiraroq oq (yaxshi o'qilishi uchun) */
-  font-style: normal !important; /* Standart qiymatdagi og'ma (italic) uslubni yo'qotadi */
+.admin-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
 }
 
-.admin-form textarea {
-  resize: none;
-  font-family:
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    Oxygen,
-    Ubuntu,
-    Cantarell,
-    "Open Sans",
-    "Helvetica Neue",
-    sans-serif;
+/* Quill editor — qorong'u mavzu */
+.admin-page .ql-toolbar.ql-snow {
+  border: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+  background: rgba(255, 255, 255, 0.04);
 }
-.admin-post-date {
+
+.admin-page .ql-container.ql-snow {
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 12px 12px;
+  min-height: 280px;
+  font-size: 1rem;
+  font-family: var(--font);
+}
+
+.admin-page .ql-snow .ql-stroke {
+  stroke: #ccc;
+}
+.admin-page .ql-snow .ql-fill {
+  fill: #ccc;
+}
+.admin-page .ql-snow .ql-picker {
+  color: #ccc;
+}
+.admin-page .ql-snow .ql-picker-options {
+  background: #151515;
+  border-color: var(--border);
+}
+.admin-page .ql-snow button:hover .ql-stroke,
+.admin-page .ql-snow .ql-active .ql-stroke {
+  stroke: var(--primary-light);
+}
+.admin-page .ql-snow .ql-tooltip {
+  background: #151515;
+  color: #fff;
+  border-color: var(--border);
+  box-shadow: none;
+}
+.admin-page .ql-snow .ql-tooltip input[type="text"] {
+  width: 180px;
+  padding: 4px 8px;
+}
+.admin-page .ql-editor.ql-blank::before {
+  color: rgba(255, 255, 255, 0.4);
+  font-style: normal;
+}
+
+/* ── Visitorlar ────────────────────────────────────────── */
+.vs-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.vs-stat {
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.vs-stat span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.vs-stat strong {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.vs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.vs-search {
+  position: relative;
+  flex: 1 1 260px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.admin-post-date button {
-  display: flex;
-  justify-content: center;
-  box-shadow: var(--glass-shadow);
-  border: none;
-  background-color: #111010;
-  color: rgb(236, 27, 27);
-}
-.admin-form button {
-  background: var(--primary-color);
-  color: white;
-  font-size: 17px;
-  border-radius: 10px;
-  padding: 14px;
-  font-family: "poppins", sans-serif;
 }
 
-.visitor-modal-backdrop {
+.vs-search svg {
+  position: absolute;
+  left: 14px;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.admin-page .vs-search input {
+  padding-left: 40px;
+  border-radius: 999px;
+}
+
+.admin-segment button {
+  padding: 8px 14px;
+  font-size: 0.88rem;
+}
+
+.admin-page .vs-select {
+  width: auto;
+  padding: 10px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.vs-select option {
+  background: #151515;
+}
+
+.vs-refresh {
+  width: 42px;
+  height: 42px;
+  font-size: 1.05rem;
+}
+
+.vs-count {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+
+.vs-table-wrap {
+  overflow-x: auto;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+
+.vs-table {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+}
+
+.vs-table th {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.vs-table td {
+  padding: 14px 16px;
+  vertical-align: middle;
+  font-size: 0.92rem;
+  color: var(--text-soft);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.vs-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.vs-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.vs-sub,
+.vs-who small {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+
+.vs-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.vs-flag {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--primary-light);
+  background: var(--primary-soft);
+}
+
+.vs-ip {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.85rem;
+  color: #fff;
+}
+
+.vs-device {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--text-soft);
+}
+
+.vs-device-mobile {
+  background: rgba(34, 197, 94, 0.1);
+  color: #4ade80;
+}
+
+.vs-device-tablet {
+  background: rgba(234, 179, 8, 0.1);
+  color: #facc15;
+}
+
+.vs-device-desktop {
+  background: rgba(59, 130, 246, 0.1);
+  color: #60a5fa;
+}
+
+.vs-device-cell {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vs-model {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.vs-card-model {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.vs-card-model small {
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.vs-pill {
+  display: inline-block;
+  min-width: 32px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.85rem;
+  background: var(--surface-2);
+  color: #fff;
+}
+
+.vs-path {
+  display: inline-block;
+  max-width: 180px;
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+}
+
+.vs-cards {
+  display: none;
+}
+
+.vs-more {
+  display: flex;
+  margin: 18px auto 0;
+}
+
+/* Bildirishnoma */
+.admin-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  translate: -50% 0;
+  z-index: 13000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  background: rgba(20, 20, 20, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--glass-shadow), 0 16px 40px -10px rgba(0, 0, 0, 0.7);
+  animation: fadeUp 0.35s var(--ease-out);
+}
+
+.admin-toast-success svg {
+  color: #4ade80;
+}
+
+.admin-toast-error svg {
+  color: #ff6b6b;
+}
+
+/* Tasdiqlash oynasi */
+.admin-dialog-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 999;
+  z-index: 12500;
+  display: grid;
+  place-items: center;
   padding: 20px;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: fadeIn 0.2s ease;
 }
 
-.visitor-modal {
-  width: min(1200px, 100%);
-  max-height: 90vh;
-  overflow: hidden;
-  background: rgba(15, 15, 15, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 24px;
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
-  padding: 20px;
+.admin-dialog {
+  width: min(420px, 100%);
+  padding: 28px 24px 22px;
+  border-radius: 26px;
+  text-align: center;
+  background: #0f0f10;
+  border: 1px solid var(--border);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  animation: fadeUp 0.3s var(--ease-out);
+}
+
+.admin-dialog-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  font-size: 1.4rem;
+  color: #ff6b6b;
+  background: rgba(255, 74, 74, 0.12);
+}
+
+.admin-dialog h3 {
+  font-size: 1.25rem;
+  margin-bottom: 8px;
+}
+
+.admin-dialog p {
+  color: var(--text-muted);
+  font-size: 0.93rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.admin-dialog-actions {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
+  gap: 10px;
+  margin-top: 22px;
 }
 
-.visitor-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.admin-dialog-actions .btn {
+  flex: 1;
+  padding: 12px;
 }
 
-.visitor-modal-header h3 {
-  margin: 0;
+.admin-danger {
+  background: #ef4444;
+  color: #fff;
 }
 
-.visitor-modal-header button {
-  background: #ffffff;
-  color: #111;
-  border: none;
-  padding: 10px 14px;
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 600;
+.admin-danger:hover:not(:disabled) {
+  background: #dc2626;
 }
 
-.visitor-status {
-  margin: 0;
-  color: rgba(255, 255, 255, 0.85);
-}
+/* ── Mobil ─────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .vs-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
 
-.visitor-table-wrap {
-  overflow: auto;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
+  .vs-table-wrap {
+    display: none;
+  }
 
-.visitor-table {
-  width: 100%;
-  border-collapse: collapse;
-  min-width: 1000px;
-}
+  .vs-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
 
-.visitor-table th,
-.visitor-table td {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 14px 12px;
-  text-align: left;
-  vertical-align: top;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: 0.92rem;
-}
+  .vs-card {
+    padding: 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.015);
+  }
 
-.visitor-table th {
-  position: sticky;
-  top: 0;
-  background: rgba(26, 26, 26, 0.98);
-  font-weight: 600;
-}
+  .vs-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
 
-.visitor-table tbody tr:hover {
-  background: rgba(255, 255, 255, 0.03);
+  .vs-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 14px;
+  }
+
+  .vs-card-grid dt {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    color: var(--text-dim);
+    margin-bottom: 2px;
+  }
+
+  .vs-card-grid dd {
+    font-size: 0.9rem;
+    color: var(--text-soft);
+    overflow-wrap: anywhere;
+  }
+
+  .vs-card-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    font-size: 0.82rem;
+    color: var(--text-muted);
+  }
+
+  .vs-card-foot .vs-path {
+    max-width: 55%;
+  }
 }
 
 @media (max-width: 768px) {
-  .visitor-modal {
+  .admin-panel {
     padding: 16px;
-    border-radius: 20px;
+    border-radius: 22px;
   }
 
-  .visitor-modal-header {
+  .admin-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .admin-stats .admin-stat:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .admin-stat {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .admin-stat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.1rem;
+  }
+
+  .admin-stat-value {
+    font-size: 1.3rem;
+  }
+
+  .admin-tabs {
+    width: 100%;
+  }
+
+  .admin-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 12px;
+  }
+
+  .admin-post-row {
+    gap: 12px;
+    padding: 10px;
+  }
+
+  .admin-post-thumb {
+    width: 56px;
+    height: 56px;
+  }
+
+  .admin-post-info code {
+    display: none;
+  }
+
+  .admin-post-actions {
     flex-direction: column;
-    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .admin-post-actions .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .vs-toolbar .admin-segment {
+    order: 3;
+    width: 100%;
+  }
+
+  .admin-segment button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .admin-form-actions .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-tabs button span {
+    display: none;
   }
 }

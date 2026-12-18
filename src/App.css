@@ -1,13 +1,21 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .App {
+  flex: 1;
+  width: 100%;
   max-width: var(--container-width);
-  margin: 0px auto;
+  margin: 110px auto 0;
+  padding: 1rem 1.25rem 4rem;
   position: relative;
-  margin-top: 100px;
-  padding: 1rem;
 }
 
 @media (max-width: 768px) {
   .App {
-    margin-top: 80px;
+    margin-top: 88px;
+    padding: 1rem 1rem 3rem;
   }
 }

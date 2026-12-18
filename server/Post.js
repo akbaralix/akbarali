@@ -5,7 +5,7 @@ const postSchema = new mongoose.Schema({
   rasm: { type: String },
   matn: { type: String },
   data: { type: String },
-  sluge: { type: String },
+  sluge: { type: String, index: true },
   korildi: { type: Number, default: 0 },
 });
 
