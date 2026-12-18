@@ -341,6 +341,11 @@
   gap: 5px;
 }
 
+.admin-post-time {
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
 .admin-post-info code {
   font-size: 0.8rem;
   color: var(--text-dim);

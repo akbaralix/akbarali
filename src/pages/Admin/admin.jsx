@@ -8,6 +8,7 @@ import {
   FiPlus,
   FiUsers,
   FiEye,
+  FiClock,
   FiTrash2,
   FiExternalLink,
   FiCheckCircle,
@@ -16,11 +17,18 @@ import {
 } from "react-icons/fi";
 import { usePosts } from "../blog/usePosts";
 import { formatDate } from "../blog/format";
+
+// Soat:daqiqa (masalan, 14:05)
+const formatTime = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
 import SEO from "../../components/SEO";
 import { useModal } from "../../hooks/useModal";
 import { API_URL as api } from "../../data/site";
 import AdminVisitors from "./AdminVisitors";
-import { formatNumber, isToday } from "./adminUtils";
+import { formatNumber, isToday, timeAgo } from "./adminUtils";
 
 import "./admin.css";
 import "react-quill-new/dist/quill.snow.css";
@@ -431,7 +439,11 @@ function Admin() {
                     <div className="admin-post-info">
                       <h3>{post.sarlavha}</h3>
                       <p>
-                        <span>{formatDate(post.data)}</span>
+                        <span title={timeAgo(post.data)}>
+                          <FiClock aria-hidden="true" /> {formatDate(post.data)}
+                          {" · "}
+                          <b className="admin-post-time">{formatTime(post.data)}</b>
+                        </span>
                         <span>
                           <FiEye aria-hidden="true" /> {formatNumber(post.korildi)}
                         </span>
